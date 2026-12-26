@@ -176,7 +176,9 @@ rsync -a /srv/staging/dists server:/srv/repository/
 ```
 
 Give `--staged` the directory containing both `dists` and `pool`, or the root of a flat repository.
-For aptly, use the public prefix, such as `~/.aptly/public/private`. For Pages, check the tree you will upload.
+For aptly, check the public prefix, such as `~/.aptly/public/private`. If aptly writes `Packages.bz2`,
+add `-skip-bz2` to `aptly publish snapshot`. The content check refuses a bzip2 index even beside a readable copy.
+For Pages, check the tree you will upload.
 
 With `--contents`, aptlint reads the file for each valid record. At least one of `SHA256` and `SHA512`
 is required. If both are present, both must match. A repeated path is read again.

@@ -33,13 +33,15 @@ reprepro -b "$work/stage" export sample
 index=dists/sample/main/binary-amd64/Packages
 aptlint "stage/$index"
 aptlint "stage/$index.gz"
+aptlint --staged --contents stage
 
 aptly repo create -distribution=sample -component=main examples
 aptly repo add examples "$deb"
 aptly snapshot create first from repo examples
-aptly publish snapshot -skip-signing first private
+aptly publish snapshot -skip-bz2 -skip-signing first private
 aptlint ".aptly/public/private/$index"
 aptlint ".aptly/public/private/$index.gz"
+aptlint --staged --contents .aptly/public/private
 
 for file in Packages "stage/$index" ".aptly/public/private/$index"; do
     grep -qx 'Depends: needed' "$file"
