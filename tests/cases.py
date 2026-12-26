@@ -15,6 +15,8 @@ BAD_RELATIONS = [
     b"needed (>= )", b"needed (>=)", b"needed ()", b"needed (>= 1.0", b"needed >= 1.0)", b"(>= 1.0)", b"needed (>= 1.0) other",
     b"needed (>= 1.0) (<< 2.0)", b"needed (!= ), other", b"needed [amd64]", b"needed <!nocheck>", b"needed\n other", b"needed (=1)",
 ]
+# APT reads these, and installs the package without `other`.
+LOST_RELATIONS = [b"needed (>= 0.5, other (>= 1.0)", b"needed (>= 0.5 | other)", b"needed (>= 0.5,, other)"]
 GOOD_RELATIONS = [
     b"needed (>= 1.0)", b"needed(<<2:1.0-1~rc1),other", b"needed | other", b"needed:any (>= 1.0) | other:amd64, more", b"needed,",
     b"needed , other ,", b"needed,\n other (>=\n 1.0)", b"\n needed", b"needed (> 1.0)", b"needed (1.0)", b"needed (== 1.0)",
@@ -48,7 +50,7 @@ def cases():
     yield "negative Size", BASE.replace(b"Size: 17", b"Size: -1"), 8
     yield "short SHA256", BASE.replace(b"a" * 64, b"a" * 63), 9
     yield "empty Provides", before_depends(b"Provides:"), 6
-    for value in BAD_RELATIONS:
+    for value in BAD_RELATIONS + LOST_RELATIONS:
         yield f"Depends: {value.decode()!r}", with_relations(value), 6
 
 
@@ -76,6 +78,7 @@ def more():
     yield "Architecture with two words", BASE.replace(b"Architecture: amd64", b"Architecture: amd64 i386")
     yield "Version with a space", BASE.replace(b"Version: 1.0", b"Version: 1.0 beta")
     yield "Filename with a space", BASE.replace(b"pool/example.deb", b"pool/example 1.deb")
+    yield "capital letter in Package", BASE.replace(b"Package: example", b"Package: Example")
     for value in GOOD_RELATIONS:
         yield f"Depends: {value.decode()!r}", with_relations(value)
     yield "same version, other Depends", BASE + BASE.replace(b"needed", b"other")

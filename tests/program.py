@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import unittest
 
-from cases import BAD_RELATIONS, BASE, GOOD_RELATIONS, before_depends, cases
+from cases import BAD_RELATIONS, BASE, GOOD_RELATIONS, LOST_RELATIONS, before_depends, cases
 
 ROOT = Path(__file__).resolve().parents[1]
 PROGRAM = os.path.abspath(os.environ.get("APTLINT", ROOT / "bazel-bin/cli/cli"))
@@ -115,7 +115,7 @@ An index is copied from the control files in the .deb files. Repair or remove th
     def test_relations(self):
         for name in [b"Depends", b"Pre-Depends", b"Recommends", b"Suggests", b"Enhances", b"Conflicts", b"Breaks", b"Replaces",
                      b"Provides", b"pRE-dEPENDS"]:
-            for values, status in [(BAD_RELATIONS, 1), (GOOD_RELATIONS, 0)]:
+            for values, status in [(BAD_RELATIONS + LOST_RELATIONS, 1), (GOOD_RELATIONS, 0)]:
                 for value in values:
                     with self.subTest(name=name, value=value):
                         self.check(BASE.replace(b"Depends: needed", name + b": " + value), status)
