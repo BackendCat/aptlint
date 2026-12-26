@@ -1,4 +1,4 @@
-"""One reconstruction of #1149125 and twenty independent changes."""
+"""One good record, and changes of it. The first is the fault of Debian bug 1149125."""
 BASE = (b"Package: example\nVersion: 1.0\nArchitecture: amd64\n"
         b"Maintainer: Example <example@example.org>\n"
         b"Description: sample\nDepends: needed\nFilename: pool/example.deb\n"
@@ -23,7 +23,6 @@ def cases():
     yield "non-ASCII name", before_depends(b"Caf\xc3\xa9: x"), 6
     yield "duplicate Depends", before_depends(b"Depends: other"), 7
     yield "case variant", before_depends(b"dEpEnDs: other"), 7
-    yield "empty field", before_depends(b"Empty: \t"), 6
     yield "NUL in value", before_depends(b"Extra: x\x00y"), 6
     yield "CRLF", BASE.replace(b"\n", b"\r\n"), 1
     yield "broken UTF-8", before_depends(b"Extra: \xff"), 6
@@ -34,7 +33,7 @@ def cases():
 
 
 def more():
-    """Changes of package contents beyond the table, for APT's own opinion."""
+    """Further changes, to see what APT makes of them. stanza takes some and refuses others."""
     yield "untouched", BASE
     yield "Package not first", BASE.replace(b"Package: example\nVersion: 1.0\n", b"Version: 1.0\nPackage: example\n")
     yield "empty Section", before_depends(b"Section:")

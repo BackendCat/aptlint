@@ -1,13 +1,14 @@
 """What APT itself does with each file that stanza refuses, and with some that it takes.
 
 Each case is a small repository with one real .deb, read by apt-get in a container of Debian without a network:
-  python3 -B tests/apt.py [IMAGE]          prints a table
+  STANZA=path/to/stanza python3 -B tests/apt.py [IMAGE]          prints a table
 The package needs `needed`, which is not there. So "refuses to install" is the right answer, and "installs" means that the
 dependency was lost.
 """
 import gzip
 import hashlib
 import io
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -26,10 +27,10 @@ for case in /repo/*/; do
          -o Dir::Cache=/tmp/a/cache -o APT::Sandbox::User=root -o APT::Architecture=amd64 -o APT::Install-Recommends=false"
     cd /tmp/a/cache
     $apt update > /tmp/u 2>&1; update=$?
-    $apt install --simulate example > /tmp/i 2>&1; install=$?
+    ${apt/-qq/-q} install --simulate example > /tmp/i 2>&1; install=$?
     $apt download example > /tmp/d 2>&1; download=$?
-    printf '%s\t%s\t%s\t%s\t%s\n' "$(cat "$case/title")" $update $install $download \
-        "$(cat /tmp/u /tmp/i /tmp/d | grep -E '^[EW]:|Depends:' | grep -v Symlinking | head -n 2 | tr '\n\t' '  ' | cut -c1-230)"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(cat "$case/title")" $update $install $(grep -c 'Depends:* needed' /tmp/i) $download \
+        "$(grep -h '^E:' /tmp/u /tmp/d | tail -n 1 | sed "s#file:$case##" | cut -c4-120)"
 done
 """
 
@@ -65,25 +66,29 @@ def main():
     def real(index):
         # The cases have made-up numbers. APT compares them with the .deb.
         index = index.replace(b"pool/example", b"example").replace(b"a" * 64, digest).replace(b"A" * 64, digest.upper())
-        index = index.replace(b"a" * 63, digest[:63])
+        index = index.replace(b"a" * 63, digest[:63]).replace(b"b" * 32, hashlib.md5(package).hexdigest().encode())
         return index.replace(b" 17", b" %d" % len(package)).replace(b" 017", b" 0%d" % len(package))
 
+    verdicts = {}
     with tempfile.TemporaryDirectory() as folder:
         for number, (title, index) in enumerate([(title, index) for title, index, _ in cases()] + list(more())):
             case = Path(folder) / f"{number:02}"
             case.mkdir()
             (case / "title").write_text(title)
             (case / "Packages").write_bytes(real(index))
+            program = os.environ.get("STANZA", "bazel-bin/cli/cli")
+            verdicts[title] = subprocess.run([program, case / "Packages"], capture_output=True).returncode
             (case / "example.deb").write_bytes(package)
             (case / "example 1.deb").write_bytes(package)
         Path(folder).chmod(0o755)
         run = subprocess.run(["docker", "run", "--rm", "--network=none", "--volume", f"{folder}:/repo:ro", image, "bash", "-c", RUN],
                              stdout=subprocess.PIPE, text=True, errors="replace", timeout=600, check=True)
-    print("| Change | apt-get update | install | download | First words of APT |\n|---|---|---|---|---|")
+    print("| Change | stanza | apt-get update | install | download | What APT says |\n|---|---|---|---|---|---|")
     for line in run.stdout.splitlines():
-        title, update, install, download, words = line.split("\t")
-        installs = "installs without `needed`" if install == "0" else "refuses" if "Depends:" in words or "needed" in words else "fails"
-        print(f"| {title} | {'ok' if update == '0' else 'fails'} | {installs} | {'ok' if download == '0' else 'fails'} | {words} |")
+        title, update, install, needed, download, words = line.split("\t")
+        installs = "**installs without `needed`**" if install == "0" else "asks for `needed`" if needed != "0" else "fails"
+        print(f"| {title} | {'refuses' if verdicts[title] else 'takes'} | {'ok' if update == '0' else 'fails'} | {installs} "
+              f"| {'ok' if download == '0' else 'fails'} | {words} |")
 
 
 if __name__ == "__main__":

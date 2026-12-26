@@ -46,7 +46,7 @@ struct Totals {
 fn main() {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
     if arguments.is_empty() {
-        eprint!("{}", HELP);
+        tell(HELP);
         exit(2);
     }
     for argument in &arguments {
@@ -60,7 +60,7 @@ fn main() {
             exit(0);
         }
         if word.is_empty() || (word[0] == b'-' && word != b"-") {
-            eprintln!("stanza: there is no option {}. For a file of this name, write ./ in front of it.", shown(word));
+            tell(&format!("stanza: there is no option {}. For a file of this name, write ./ in front of it.\n", shown(word)));
             exit(2);
         }
     }
@@ -71,31 +71,36 @@ fn main() {
         if argument.as_os_str().as_bytes() == b"-" {
             standard_input(&mut totals);
         } else if let Err(message) = find::add(argument, &mut found) {
-            eprintln!("{}", message);
+            tell(&format!("{}\n", message));
             totals.unread += 1;
         }
     }
     for index in &found { check(index, &mut totals); }
 
     if totals.unread > 0 {
-        eprintln!("stanza: {} could not be checked. Do not publish this.", counted(totals.unread, "path"));
+        tell(&format!("stanza: {} could not be checked. Do not publish this.\n", counted(totals.unread, "path")));
         exit(2);
     }
     if totals.problems > 0 {
-        eprintln!("stanza: {}. Do not publish this.", counted(totals.problems, "problem"));
-        eprintln!("An index is copied from the control files in the .deb files. Repair the package, then make the index again.");
+        tell(&format!("stanza: {}. Do not publish this.\n", counted(totals.problems, "problem")));
+        tell("An index is copied from the control files in the .deb files. Repair the package, then make the index again.\n");
         exit(1);
     }
     if totals.packages == 0 {
-        eprintln!("stanza: there is no package in what was checked. Did the program that makes the index fail?");
-        eprintln!("If this one has to be empty, check the whole repository in one call.");
+        tell("stanza: there is no package in what was checked. Did the program that makes the index fail?\n");
+        tell("If this one has to be empty, check the whole repository in one call.\n");
         exit(1);
     }
 }
 
-/// Nothing depends on this text, so a full or closed output is no error.
+// A script goes by the status, which has to stay the same if an output is full or closed.
+
 fn say(text: &str) {
     let _ = std::io::stdout().write_all(text.as_bytes());
+}
+
+fn tell(text: &str) {
+    let _ = std::io::stderr().write_all(text.as_bytes());
 }
 
 fn counted(number: usize, what: &str) -> String {
@@ -105,7 +110,7 @@ fn counted(number: usize, what: &str) -> String {
 fn standard_input(totals: &mut Totals) {
     let mut packed = Vec::with_capacity(1 << 16);
     if std::io::stdin().read_to_end(&mut packed).is_err() {
-        eprintln!("standard input: reading failed");
+        tell("standard input: reading failed\n");
         totals.unread += 1;
         return;
     }
@@ -115,7 +120,7 @@ fn standard_input(totals: &mut Totals) {
             say(&format!("standard input: {}\n", counted(packages, "package")));
         }
         Err(message) => {
-            eprintln!("standard input: {}", message);
+            tell(&format!("standard input: {}\n", message));
             totals.unread += 1;
         }
     }
@@ -131,7 +136,7 @@ fn check(index: &Index, totals: &mut Totals) {
         let bytes = match unpack::file(path) {
             Ok(bytes) => bytes,
             Err(message) => {
-                eprintln!("{}: {}", name, message);
+                tell(&format!("{}: {}\n", name, message));
                 totals.unread += 1;
                 continue;
             }
@@ -146,7 +151,7 @@ fn check(index: &Index, totals: &mut Totals) {
                     others.push_str(if others.is_empty() { ", the same in " } else { " and " });
                     others.push_str(&name[name.rfind('/').map_or(0, |i| i + 1)..]);
                 } else {
-                    eprintln!("{}: this is not what {} holds. APT takes either one. Make both again.", name, checked);
+                    tell(&format!("{}: this is not what {} holds. APT takes either one. Make both again.\n", name, checked));
                     totals.problems += 1;
                 }
             }
@@ -162,11 +167,11 @@ fn examine(name: &str, bytes: &[u8], totals: &mut Totals) -> usize {
     let (packages, problems) = packages::check(bytes);
     for problem in problems.iter().take(MOST_SHOWN) {
         let line = stanza::line(bytes, problem.at);
-        eprintln!("{}:{}: package {}: {}", name, line, text::package_at(bytes, problem.at), problem.message);
-        if problem.quote { eprintln!("    {}", text::line_at(bytes, problem.at)); }
+        tell(&format!("{}:{}: package {}: {}\n", name, line, text::package_at(bytes, problem.at), problem.message));
+        if problem.quote { tell(&format!("    {}\n", text::line_at(bytes, problem.at))); }
     }
     if problems.len() > MOST_SHOWN {
-        eprintln!("{}: and {} more", name, problems.len() - MOST_SHOWN);
+        tell(&format!("{}: and {} more\n", name, problems.len() - MOST_SHOWN));
     }
     totals.packages += packages;
     totals.problems += problems.len();
