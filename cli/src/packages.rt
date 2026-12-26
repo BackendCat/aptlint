@@ -3,6 +3,20 @@
 use aptlint::{Fault, Refusal};
 use std::collections::HashMap;
 
+pub struct Problems {
+    pub shown: Vec<Problem>,
+    pub count: usize,
+}
+
+impl Problems {
+    fn push(&mut self, problem: Problem) {
+        self.count += 1;
+        if self.shown.len() < crate::MOST_SHOWN {
+            self.shown.push(problem);
+        }
+    }
+}
+
 pub struct Problem {
     /// The byte that the line is counted for.
     pub at: usize,
@@ -26,13 +40,13 @@ const EMPTY: Record<'static> = Record {
 };
 
 /// How many records there are, and what is wrong. A broken line ends the reading, so then it is the only problem.
-pub fn check(bytes: &[u8]) -> (usize, Vec<Problem>) {
+pub fn check(bytes: &[u8]) -> (usize, Problems) {
     let roles = match aptlint::read(bytes) {
         Ok(roles) => roles,
-        Err(refusal) => return (0, vec![explain(bytes, refusal)]),
+        Err(refusal) => return (0, Problems { shown: vec![explain(bytes, refusal)], count: 1 }),
     };
 
-    let mut problems = Vec::new();
+    let mut problems = Problems { shown: Vec::new(), count: 0 };
     let mut seen: HashMap<Vec<u8>, usize> = HashMap::new();
     let mut records = 0;
     let mut at = 0;
@@ -71,6 +85,12 @@ pub fn check(bytes: &[u8]) -> (usize, Vec<Problem>) {
         key.extend_from_slice(record.architecture);
         if let Some(earlier) = seen.insert(key, start) {
             if let Some(name) = difference(bytes, &roles, earlier, start) {
+                // Finding the earlier line scans a prefix. Only the first
+                // diagnostics need line numbers, even on a broken mirror.
+                if problems.shown.len() == crate::MOST_SHOWN {
+                    problems.count += 1;
+                    continue;
+                }
                 problems.push(Problem {
                     at: start,
                     message: format!(

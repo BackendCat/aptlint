@@ -168,15 +168,15 @@ fn check(index: &Index, totals: &mut Totals) {
 fn examine(name: &str, bytes: &[u8], totals: &mut Totals) -> usize {
     totals.indexes += 1;
     let (packages, problems) = packages::check(bytes);
-    for problem in problems.iter().take(MOST_SHOWN) {
+    for problem in &problems.shown {
         let line = aptlint::line(bytes, problem.at);
         tell(&format!("{}:{}: package {}: {}\n", name, line, text::package_at(bytes, problem.at), problem.message));
         if problem.quote { tell(&format!("    {}\n", text::line_at(bytes, problem.at))); }
     }
-    if problems.len() > MOST_SHOWN {
-        tell(&format!("{}: and {} more\n", name, problems.len() - MOST_SHOWN));
+    if problems.count > MOST_SHOWN {
+        tell(&format!("{}: and {} more\n", name, problems.count - MOST_SHOWN));
     }
     totals.packages += packages;
-    totals.problems += problems.len();
+    totals.problems += problems.count;
     packages
 }
