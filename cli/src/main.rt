@@ -7,7 +7,7 @@ use std::io::Read;
 use std::process::exit;
 
 fn main() {
-    let mut bytes = Vec::new();
+    let mut bytes = Vec::with_capacity(65536);
     if std::io::stdin().read_to_end(&mut bytes).is_err() {
         eprintln!("{}: read failed. Check the input and try again.", label());
         exit(2);

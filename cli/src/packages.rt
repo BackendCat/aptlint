@@ -68,7 +68,13 @@ fn field_at<'a>(bytes: &'a [u8], roles: &[u8], start: usize) -> Field<'a> {
     while end < roles.len() && roles[end] > 1 { end += 1; }
 
     let name = &bytes[start..colon];
-    let value = bytes[colon + 1..end].trim_ascii();
+    // Keep an initial LF. Even an empty first line folds a scalar.
+    let mut left = colon + 1;
+    let mut right = end;
+    if bytes[right - 1] == b'\n' { right -= 1; }
+    while left < right && (bytes[left] == b' ' || bytes[left] == b'\t') { left += 1; }
+    while right > left && (bytes[right - 1] == b' ' || bytes[right - 1] == b'\t') { right -= 1; }
+    let value = &bytes[left..right];
     Field { name, value, end }
 }
 
@@ -115,6 +121,9 @@ fn examine<'a>(record: &mut Record<'a>, name: &[u8], value: &'a [u8]) -> Option<
         return None;
     }
     if value.contains(&b'\n') { return Some("write this field on one line"); }
+    if !name.eq_ignore_ascii_case(b"Filename") && (value.contains(&b' ') || value.contains(&b'\t')) {
+        return Some("write one value without internal whitespace");
+    }
     None
 }
 

@@ -32,16 +32,23 @@ SHA256: {'b' * 64}
 
 def measure(path, command):
     times = []
+    cpu = []
+    def used():
+        r = resource.getrusage(resource.RUSAGE_CHILDREN)
+        return r.ru_utime + r.ru_stime
     with path.open("rb") as source:
         for trial in range(6):
             source.seek(0)
+            before = used()
             start = time.monotonic()
             subprocess.run(command, stdin=source, check=True, stdout=subprocess.DEVNULL)
             if trial:
                 times.append(time.monotonic() - start)
+                cpu.append(used() - before)
 
     size = path.stat().st_size
     speed = size / statistics.median(times) / 1e6
+    print("CPU seconds", [round(t, 4) for t in cpu])
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     print(size, "bytes", [round(t, 4) for t in times], round(speed, 1), "MB/s", rss, "KiB")
 
