@@ -46,8 +46,8 @@ jobs:
       - name: Proved build of the library, the program and the example
         run: bazel build --jobs=4 --local_resources=memory=12288 //...
 
-      - name: Archive of the program from the proved build
-        run: tools/release.sh "$VERSION" bazel-bin/cli/cli
+      - name: Pack twice and try the example in an empty folder
+        run: tests/archive.sh "$VERSION" bazel-bin/cli/cli
 
       # Before the tests run, since they could change the archive. A test that fails later still ends this job, and then nothing
       # is signed.
