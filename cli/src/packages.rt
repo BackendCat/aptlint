@@ -1,0 +1,138 @@
+use std::collections::HashMap;
+use crate::reject;
+
+struct Record<'a> {
+    package: &'a [u8],
+    version: &'a [u8],
+    arch: &'a [u8],
+    filename: bool,
+    size: bool,
+    digest: bool,
+}
+
+struct Field<'a> {
+    name: &'a [u8],
+    value: &'a [u8],
+    end: usize,
+}
+
+pub fn check(bytes: &[u8], roles: &[u8]) {
+    let mut seen: HashMap<Vec<u8>, (usize, usize)> = HashMap::new();
+    let mut i = 0;
+    while i < roles.len() {
+        if roles[i] == 0 {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        let mut record = Record {
+            package: b"", version: b"", arch: b"",
+            filename: false, size: false, digest: false,
+        };
+        while i < roles.len() && roles[i] != 0 {
+            let field = field_at(bytes, roles, i);
+            if i == start && !field.name.eq_ignore_ascii_case(b"Package") {
+                reject(bytes, i, "start each record with Package");
+            }
+            if let Some(message) = examine(&mut record, field.name, field.value) {
+                reject(bytes, i, message);
+            }
+            i = field.end;
+        }
+
+        if record.version.is_empty() { reject(bytes, start, "add Version"); }
+        if record.arch.is_empty() { reject(bytes, start, "add Architecture"); }
+        if !record.filename { reject(bytes, start, "add Filename"); }
+        if !record.size { reject(bytes, start, "add Size in bytes"); }
+        if !record.digest { reject(bytes, start, "add SHA256 or SHA512"); }
+
+        let mut key = record.package.to_vec();
+        key.push(0);
+        key.extend_from_slice(record.version);
+        key.push(0);
+        key.extend_from_slice(record.arch);
+        if let Some((old, end)) = seen.insert(key, (start, i)) {
+            if bytes[old..end] != bytes[start..i]
+                && fields(bytes, roles, old, end) != fields(bytes, roles, start, i)
+            {
+                reject(bytes, start, "same Package, Version and Architecture with different fields. Publish one record or change Version");
+            }
+        }
+    }
+}
+
+fn field_at<'a>(bytes: &'a [u8], roles: &[u8], start: usize) -> Field<'a> {
+    let mut colon = start + 1;
+    while roles[colon] == 2 { colon += 1; }
+    let mut end = colon + 1;
+    while end < roles.len() && roles[end] > 1 { end += 1; }
+
+    let name = &bytes[start..colon];
+    let value = bytes[colon + 1..end].trim_ascii();
+    Field { name, value, end }
+}
+
+fn fields<'a>(bytes: &'a [u8], roles: &[u8], start: usize, end: usize) -> HashMap<Vec<u8>, &'a [u8]> {
+    let mut map = HashMap::new();
+    let mut i = start;
+    while i < end {
+        let field = field_at(bytes, roles, i);
+        let mut key = Vec::new();
+        for &b in field.name { key.push(b.to_ascii_lowercase()); }
+        map.insert(key, field.value);
+        i = field.end;
+    }
+    map
+}
+
+fn examine<'a>(record: &mut Record<'a>, name: &[u8], value: &'a [u8]) -> Option<&'static str> {
+    if name.eq_ignore_ascii_case(b"Package") {
+        record.package = value;
+    } else if name.eq_ignore_ascii_case(b"Version") {
+        record.version = value;
+    } else if name.eq_ignore_ascii_case(b"Architecture") {
+        record.arch = value;
+    } else if name.eq_ignore_ascii_case(b"Filename") {
+        record.filename = true;
+    } else if name.eq_ignore_ascii_case(b"Size") {
+        if value[0] == b'0' || !number(value) {
+            return Some("write Size as a positive byte count without leading zeroes (up to 64 bits)");
+        }
+        record.size = true;
+    } else if name.eq_ignore_ascii_case(b"Installed-Size") {
+        if !number(value) { return Some("write Installed-Size as a decimal KiB count (up to 64 bits)"); }
+    } else if name.eq_ignore_ascii_case(b"SHA256") {
+        if !digest(value, 64) { return Some("write 64 lower-case hex digits for SHA256"); }
+        record.digest = true;
+    } else if name.eq_ignore_ascii_case(b"SHA512") {
+        if !digest(value, 128) { return Some("write 128 lower-case hex digits for SHA512"); }
+        record.digest = true;
+    } else if name.eq_ignore_ascii_case(b"SHA1") {
+        if !digest(value, 40) { return Some("write 40 lower-case hex digits for SHA1"); }
+    } else if name.eq_ignore_ascii_case(b"MD5sum") {
+        if !digest(value, 32) { return Some("write 32 lower-case hex digits for MD5sum"); }
+    } else {
+        return None;
+    }
+    if value.contains(&b'\n') { return Some("write this field on one line"); }
+    None
+}
+
+fn number(value: &[u8]) -> bool {
+    let mut count = 0u64;
+    for &b in value {
+        if !b.is_ascii_digit() { return false; }
+        let digit = (b - b'0') as u64;
+        if count > (u64::MAX - digit) / 10 { return false; }
+        count = count * 10 + digit;
+    }
+    true
+}
+
+fn digest(value: &[u8], digits: usize) -> bool {
+    if value.len() != digits { return false; }
+    for &b in value {
+        if !b.is_ascii_digit() && !(b'a'..=b'f').contains(&b) { return false; }
+    }
+    true
+}

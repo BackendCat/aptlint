@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# A successful checker alone cannot tell a short pipe from a complete file.
+set -u
+case "${1-}" in
+    --help|-h) echo 'usage: stanza check [Packages[.gz|.xz] | -]'; exit 0 ;;
+    check) ;;
+    *) echo 'usage: stanza check [Packages[.gz|.xz] | -]' >&2; exit 2 ;;
+esac
+if (( $# > 2 )); then
+    echo 'check one index at a time' >&2
+    exit 2
+fi
+
+root=$(dirname -- "$(readlink -f -- "$0")") || exit 2
+checker=$root/bazel-bin/cli/check
+if [[ ! -x $checker ]]; then checker=$root/.cache/check; fi
+if [[ ! -x $checker ]]; then
+    echo 'build //cli:check before running stanza' >&2
+    exit 2
+fi
+file=${2--}
+printf -v label '%q' "$file"
+case "$file" in
+    -) "$checker" "$label"; status=$? ;;
+    *.gz|*.xz)
+        tool=gzip
+        if [[ $file == *.xz ]]; then tool=xz; fi
+        env -u GZIP -u XZ_DEFAULTS -u XZ_OPT "$tool" -dc < "$file" | "$checker" "$label"
+        codes=("${PIPESTATUS[@]}")
+        if (( codes[0] != 0 )); then
+            echo "$label: incomplete input. Check the file and $tool." >&2
+            exit 2
+        fi
+        status=${codes[1]} ;;
+    *)
+        if ! exec 3< "$file"; then
+            echo "$label: cannot open input. Check the path and permissions." >&2
+            exit 2
+        fi
+        "$checker" "$label" <&3
+        status=$? ;;
+esac
+case "$status" in
+    0|1|2) exit "$status" ;;
+    *) echo "$label: checker failed ($status). Do not publish." >&2; exit 2 ;;
+esac
