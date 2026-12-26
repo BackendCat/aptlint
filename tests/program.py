@@ -313,6 +313,44 @@ An index is copied from the control files in the .deb files. Repair or remove th
         (self.folder / "dists/Packages").symlink_to("nowhere")
         self.expect(2, "dists")
 
+    def test_unreachable_suite(self):
+        self.put("repo/dists/testing/Packages", BASE)
+        self.put("repo/pool/example.deb", b"x" * 17)
+        self.put("locked/stable/Packages", before_depends(b"wrong"))
+        suite = self.folder / "repo/dists/stable"
+        suite.symlink_to("../../locked/stable")
+        locked = self.folder / "locked"
+        if os.geteuid() != 0:
+            locked.chmod(0)
+            try:
+                self.assertIn("dists/stable", self.expect(2, "repo"))
+            finally:
+                locked.chmod(0o700)
+        suite.unlink()
+        suite.symlink_to("gone")
+        for args in [("repo",), ("repo/dists",), ("--staged", "repo"), ("--staged", "--contents", "repo")]:
+            with self.subTest(args=args):
+                self.assertIn("dists/stable", self.expect(2, *args))
+
+    def test_suite_seen_first_by_another_name(self):
+        self.put("repo/archive/testing/Packages", BASE)
+        (self.folder / "repo/dists").symlink_to("archive")
+        self.expect(0, "repo")
+        (self.folder / "repo/archive/stable").symlink_to("gone")
+        self.assertIn("dists/stable", self.expect(2, "repo"))
+
+    def test_missing_link_outside_dists(self):
+        self.put("repo/Packages", BASE)
+        self.put("repo/pool/example.deb", b"x" * 17)
+        (self.folder / "repo/pool/old").symlink_to("gone")
+        self.expect(0, "repo")
+        self.assertIn("pool/old", self.expect(2, "--staged", "repo"))
+        (self.folder / "repo/dists").mkdir()
+        self.expect(0, "repo/dists/..")
+        (self.folder / "repo/dists").rmdir()
+        (self.folder / "repo/dists").symlink_to("gone")
+        self.assertIn("repo/dists", self.expect(2, "repo"))
+
     def test_unreadable(self):
         self.expect(2, "missing")
         self.put("dists/Packages", BASE)

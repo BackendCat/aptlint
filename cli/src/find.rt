@@ -15,6 +15,17 @@ pub struct Index {
 /// The kinds of compression that APT knows and this program can't read.
 const UNREADABLE: [&[u8]; 4] = [b".bz2", b".zst", b".lzma", b".lz4"];
 
+fn in_dists(path: &PathBuf) -> bool {
+    let mut parents = 0usize;
+    for part in path.as_os_str().as_bytes().rsplit(|b| *b == b'/') {
+        if part.is_empty() || part == b"." { continue; }
+        if part == b".." { parents += 1; }
+        else if parents > 0 { parents -= 1; }
+        else if part == b"dists" { return true; }
+    }
+    false
+}
+
 pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, contents: bool) -> Result<(), String> {
     let path = PathBuf::from(argument.clone());
     let failed = |error: std::io::Error| format!("{}: {}", shown(argument.as_os_str().as_bytes()), error);
@@ -27,8 +38,9 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
     let before = found.len();
     // Links can lead in circles and to the same folder twice.
     let mut visited: Vec<PathBuf> = Vec::new();
-    let mut waiting = vec![path];
-    while let Some(folder) = waiting.pop() {
+    let mut checked_links: Vec<PathBuf> = Vec::new();
+    let mut waiting = vec![(path, root.is_some())];
+    while let Some((folder, parent_required)) = waiting.pop() {
         let failed = |error: std::io::Error| format!("{}: {}", shown(folder.as_os_str().as_bytes()), error);
         let real = fs::canonicalize(&folder).map_err(failed)?;
         if let Some(root) = root {
@@ -36,8 +48,13 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
                 return Err(format!("{}: folder outside the staging folder", shown(folder.as_os_str().as_bytes())));
             }
         }
-        if visited.contains(&real) { continue; }
-        visited.push(real);
+        let required = parent_required || in_dists(&folder) || in_dists(&real);
+        // An earlier alias outside dists may have skipped a dangling suite.
+        // Check the links again through dists, but count each index once.
+        let seen = visited.contains(&real);
+        if seen && (!required || checked_links.contains(&real)) { continue; }
+        if required { checked_links.push(real.clone()); }
+        if !seen { visited.push(real); }
 
         let mut names: Vec<Vec<u8>> = Vec::new();
         for entry in fs::read_dir(&folder).map_err(failed)? {
@@ -55,12 +72,13 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
                     shown(path.as_os_str().as_bytes())
                 ));
             }
-            // A link to nothing is an error only if it has the name of an index.
+            // An index-only copy may have broken links elsewhere, for example in pool.
             let is_index = name == b"Packages" || name == b"Packages.gz" || name == b"Packages.xz";
             let status = match fs::metadata(&path) {
                 Ok(status) => status,
-                Err(error) if is_index => return Err(format!("{}: {}", shown(path.as_os_str().as_bytes()), error)),
-                Err(_) => continue,
+                Err(error) if !required && !is_index && name != b"dists"
+                    && error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(format!("{}: {}", shown(path.as_os_str().as_bytes()), error)),
             };
             if status.is_dir() && !(contents && is_index) {
                 below.push(path);
@@ -76,7 +94,7 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
                     }
                 }
                 readable = true;
-                put(path, found);
+                if !seen { put(path, found); }
             } else if unsupported {
                 unreadable = Some(path);
             }
@@ -87,7 +105,7 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
                 shown(path.as_os_str().as_bytes())
             ));
         }
-        while let Some(path) = below.pop() { waiting.push(path); }
+        while let Some(path) = below.pop() { waiting.push((path, required)); }
     }
     if found.len() == before {
         return Err(format!("{}: there is no Packages file in this folder or below it", shown(argument.as_os_str().as_bytes())));

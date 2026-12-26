@@ -82,7 +82,7 @@ bazel_dep(name = "aptlint")
 git_override(
     module_name = "aptlint",
     remote = "https://github.com/BackendCat/aptlint.git",
-    tag = "v0.3.0",
+    tag = "v0.3.1",
 )
 
 # The root module supplies the override for aptlint's CLI dependency too.

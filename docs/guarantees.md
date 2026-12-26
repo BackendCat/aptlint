@@ -23,7 +23,7 @@ problem gives 1 and repair advice for the index or staging folder. Otherwise no 
 empty index advice. Only the remaining case gives 0 and no final diagnostic.
 The proof covers the exact last line for 1 and the suffix after the path
 count for 2. Missing a file or forgetting a problem can still turn a refusal
-into success. Help and version also return 0.
+into success. Help and version return 0 on their own. Mixing either with an index path gives 2.
 
 ## Before you publish
 
@@ -57,6 +57,7 @@ Restore the intended package or rebuild the indexes. Regenerate all checksums to
 
 | Promise | Held by | Where |
 |---|---|---|
+| A link that can't be followed gives 2. A missing target outside `dists` is ignored only for non-index names without `--staged`. | tests | `test_unreachable_suite`, `test_suite_seen_first_by_another_name`, `test_missing_link_outside_dists` |
 | In a folder, every `Packages`, `Packages.gz` and `Packages.xz` below it is checked, also behind links, and one that can't be read gives status 2. | tests | `test_a_whole_repository`, `test_links`, `test_unreadable` |
 | With `--staged`, each relative Filename resolves within a stable root to a regular file of the stated Size. | tests | `test_staged`, `test_staged_root` |
 | A compressed index that holds something else than the one beside it is refused. | tests | `test_an_old_packed_form` |
@@ -102,7 +103,7 @@ Allow about half an hour and 9 GB free in `TMPDIR` for a rebuild. This estimate 
 
 ## Using another release
 
-The [caller](first-use.md) pins v0.3.0. Within 0.x, public types, error cases
+The [caller](first-use.md) pins v0.3.1. Within 0.x, public types, error cases
 and proof imports may change between minor releases. Rebuild the caller
 and its proofs before upgrading. Check any file compatibility promises
 separately.

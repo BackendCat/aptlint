@@ -91,12 +91,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
-          file=aptlint-0.3.0-linux-x86_64.tar.gz
-          curl -qfsSL -O "https://github.com/BackendCat/aptlint/releases/download/v0.3.0/$file"
-          gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.3.0 \
+          file=aptlint-0.3.1-linux-x86_64.tar.gz
+          curl -qfsSL -O "https://github.com/BackendCat/aptlint/releases/download/v0.3.1/$file"
+          gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.3.1 \
             --signer-workflow BackendCat/aptlint/.github/workflows/release.yml
           tar -xf "$file"
-          ./aptlint-0.3.0-linux-x86_64/aptlint --staged --contents "$GITHUB_WORKSPACE/stage"
+          ./aptlint-0.3.1-linux-x86_64/aptlint --staged --contents "$GITHUB_WORKSPACE/stage"
 ```
 
 For indexes alone, replace the last step with the following one. Look in the job summary for the broken line.
@@ -117,7 +117,7 @@ The proved build is for x86-64 Linux with AVX2.
 [Mac, ARM Linux and older PCs](docs/portable.md) have optional `-unproved` downloads.
 Unproved means this build lacks Rattle's compiler proof.
 For these files set `file` as in [Download and check](docs/portable.md#download-and-check), then run
-`gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.3.0 --signer-workflow BackendCat/aptlint/.github/workflows/unproved.yml`.
+`gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.3.1 --signer-workflow BackendCat/aptlint/.github/workflows/unproved.yml`.
 
 ### Proved build
 
@@ -127,10 +127,10 @@ The last line gives it a small index with the same mistake:
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.3.0/aptlint-0.3.0-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c aptlint-0.3.0-linux-x86_64.tar.gz.sha256 &&
-  tar -xf aptlint-0.3.0-linux-x86_64.tar.gz &&
-  cd aptlint-0.3.0-linux-x86_64 &&
+curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.3.1/aptlint-0.3.1-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c aptlint-0.3.1-linux-x86_64.tar.gz.sha256 &&
+  tar -xf aptlint-0.3.1-linux-x86_64.tar.gz &&
+  cd aptlint-0.3.1-linux-x86_64 &&
   ./aptlint - < examples/Packages
 ```
 
@@ -146,7 +146,7 @@ An index is copied from the control files...
 On Debian or Ubuntu, `./aptlint /var/lib/apt/lists/*_Packages` checks uncompressed indexes that APT has already fetched.
 If APT stores only `.lz4` copies, the pattern matches nothing. Use a plain, gzip or xz index from the repository instead. `sudo install aptlint /usr/local/bin/` puts it on your path.
 
-Whether GitHub built the archive from this repository: `gh attestation verify aptlint-0.3.0-linux-x86_64.tar.gz --repo BackendCat/aptlint`, in the folder where you began.
+Whether GitHub built the archive from this repository: `gh attestation verify aptlint-0.3.1-linux-x86_64.tar.gz --repo BackendCat/aptlint`, in the folder where you began.
 
 ## Use
 
@@ -162,7 +162,14 @@ Whether GitHub built the archive from this repository: `gh attestation verify ap
 |---|---|
 | 0 | The requested checks passed. |
 | 1 | An index or package failed a check, a package could not be read, or no packages were found. |
-| 2 | An index could not be read, or the call is wrong. |
+| 2 | The scan was incomplete, or the call is wrong. |
+
+A link such as `dists/stable` can hide a whole suite. If aptlint cannot follow it,
+the scan ends with status 2 even when other suites pass. Restore the target or fix
+its permissions and run the check again. For an index check, pass the repository
+root or the path to `dists`. After following a link into that directory, `aptlint .`
+may no longer see the name `dists`. With `--staged`, fix broken links anywhere in
+the tree. Use `--help`, `-h` or `--version` on its own.
 
 Publish only after 0. The status describes the checks. If the disk fills up or a pipe closes, the status stays the same. Check a saved report separately before relying on it.
 

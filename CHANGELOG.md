@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 - 2026-12-26
+
+- A suite behind a broken or inaccessible link could be skipped even when
+  aptlint returned 0. The scan now names the path and returns 2. With
+  `--staged`, a broken link anywhere in the tree stops publication.
+- Mixing `--help`, `-h` or `--version` with a path could skip all checks and
+  return 0. Use these options on their own. A mixed call now returns 2.
+
 ## 0.3.0 - 2026-12-26
 
 - Run `aptlint --staged --contents ROOT` before signing to catch a wrong package

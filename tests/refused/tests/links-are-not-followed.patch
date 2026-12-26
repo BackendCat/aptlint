@@ -1,11 +1,11 @@
 --- a/src/find.rt
 +++ b/src/find.rt
-@@ -45,7 +45,7 @@
+@@ -59,7 +59,7 @@
              }
-             // A link to nothing is an error only if it has the name of an index.
+             // An index-only copy may have broken links elsewhere, for example in pool.
              let is_index = name == b"Packages" || name == b"Packages.gz" || name == b"Packages.xz";
 -            let status = match fs::metadata(&path) {
 +            let status = match fs::symlink_metadata(&path) {
                  Ok(status) => status,
-                 Err(error) if is_index => return Err(format!("{}: {}", shown(path.as_os_str().as_bytes()), error)),
-                 Err(_) => continue,
+                 Err(error) if !required && !is_index && name != b"dists"
+                     && error.kind() == std::io::ErrorKind::NotFound => continue,

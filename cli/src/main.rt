@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use std::process::exit;
 use text::shown;
 
-const VERSION: &str = "0.3.0";
+const VERSION: &str = "0.3.1";
 
 const HELP: &str = "\
 Checks the Packages indexes of an apt repository before you sign and publish it.
@@ -36,7 +36,7 @@ through publication. This does not check Release files or the published site.
 
 Status: 0  The checks requested found no problem.
         1  An index or a staged package has a problem. Each problem is on standard error with its line.
-        2  An index could not be read, or the call is wrong.
+        2  The scan was incomplete, or the call is wrong.
 Do not publish after 1 or 2, or if the program ends in any other way.
 ";
 
