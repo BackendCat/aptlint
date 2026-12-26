@@ -31,6 +31,11 @@ for project in bumpalo crossbeam fdlibm flume rustix; do
   grep -qF "third_party/$project/" "$folder/LICENSES-OF-OTHERS.txt"
 done
 
+cmp tests/contents.py "$folder/tests/contents.py"
+for notice in "passhash, https://github.com/BackendCat/passhash" "The RustCrypto Project Developers"; do
+  grep -qF "$notice" "$folder/LICENSES-OF-OTHERS.txt"
+done
+
 cd "$folder"
 env -i HOME="$work/home" PATH=/usr/bin:/bin LC_ALL=C bash -euo pipefail <<'CHECK'
 status=0
