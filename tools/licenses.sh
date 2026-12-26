@@ -3,6 +3,7 @@
 # Rattle's library is linked into each program. Not every part of it is in this one, but all its licences are given, since
 # that is simpler to keep true than a choice.
 set -euo pipefail
+shopt -s lastpipe  # Keep the table of printed texts across pipelines.
 
 cd "$(dirname "$0")/.."
 upstream=.cache/upstream
@@ -25,8 +26,9 @@ print() {
 print "Rattle, https://github.com/anthropics/rattle" $upstream/LICENSE
 print "Rattle: NOTICE" $upstream/NOTICE
 print "Rattle: rattle/NOTICE" $upstream/rattle/NOTICE
-while IFS= read -r -d '' file; do
-  print "Rattle: ${file#"$upstream/"}" "$file"
-done < <(find $upstream/rattle/library $upstream/rattle/examples/zlib $upstream/rattle/third_party/{bumpalo,crossbeam,fdlibm,flume,rustix,lean-zip,fdeflate,image-webp,libdeflate,miniz_oxide,zlib,zlib-ng,zlib-rs,zstd} -type f \
+find $upstream/rattle/library $upstream/rattle/examples/zlib $upstream/rattle/third_party/{bumpalo,crossbeam,fdlibm,flume,rustix,lean-zip,fdeflate,image-webp,libdeflate,miniz_oxide,zlib,zlib-ng,zlib-rs,zstd} -type f \
   \( -path '*/third_party/*' -o -path '*/zlib/*' \) ! -name '*.rt' \
-  \( -iname '*license' -o -iname 'license*' -o -iname 'copying*' -o -iname 'copyright*' -o -iname 'notice*' \) -print0 | LC_ALL=C sort -z)
+  \( -iname '*license' -o -iname 'license*' -o -iname 'copying*' -o -iname 'copyright*' -o -iname 'notice*' \) -print0 | LC_ALL=C sort -z |
+  while IFS= read -r -d '' file; do
+    print "Rattle: ${file#"$upstream/"}" "$file"
+  done
