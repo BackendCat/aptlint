@@ -1,0 +1,9 @@
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -97,5 +97,5 @@
+         }
+     }
+-    for index in &found { check(index, &mut totals, root.as_ref()); }
++    for index in &found { check(index, &mut totals, None); }
+
+     if totals.unread > 0 {

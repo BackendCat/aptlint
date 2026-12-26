@@ -1,0 +1,9 @@
+--- a/src/packages.rt
++++ b/src/packages.rt
+@@ -135,5 +135,5 @@
+     let file = std::fs::metadata(&real).map_err(missing)?;
+     if !file.is_file() { return Err(String::from("Filename does not name a regular file")); }
+-    if file.len() != size {
++    if file.len() < size {
+         return Err(format!("Size says {} bytes but the staged file has {}", size, file.len()));
+     }

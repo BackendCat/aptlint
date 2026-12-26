@@ -1,0 +1,9 @@
+--- a/src/packages.rt
++++ b/src/packages.rt
+@@ -124,5 +124,5 @@
+ /// Resolve a package in a stable local tree. No package bytes are opened.
+ fn staged(root: &PathBuf, name: &[u8], size: u64) -> Result<(), String> {
+-    if name.starts_with(b"/") || name.split(|&b| b == b'/').any(|part| part == b"..") {
++    if name.starts_with(b"/") || name.split(|&b| b == b'/').any(|part| part == b".") {
+         return Err(String::from("Filename must be relative to the repository, without a parent directory"));
+     }
