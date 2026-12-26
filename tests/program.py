@@ -48,6 +48,15 @@ class Program(Contents, unittest.TestCase):
 
     # What is taken
 
+    def test_directory_named_after_index(self):
+        for suffix in ("", ".gz", ".xz"):
+            d = self.folder / "root" / ("Packages" + suffix)
+            d.mkdir(parents=True)
+            self.put("root/other/Packages.gz", gzip.compress(BASE))
+            for flags in ([], ["--staged"], ["--staged", "--contents"]):
+                self.assertIn("regular file", self.expect(2, *flags, "root"))
+            d.rmdir()
+
     def test_good_records(self):
         for content in [BASE, BASE.rstrip(), b"\n\n" + BASE + b"\n" + BASE,
                         before_depends(b"\tDepends: part of description\n .\n \xc3\xa9"),

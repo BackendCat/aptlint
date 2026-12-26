@@ -80,14 +80,14 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
                     && error.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(format!("{}: {}", shown(path.as_os_str().as_bytes()), error)),
             };
-            if status.is_dir() && !(contents && is_index) {
+            if status.is_dir() && !is_index {
                 below.push(path);
             } else if is_index {
+                if !status.is_file() {
+                    return Err(format!("{}: the index must be a regular file", shown(path.as_os_str().as_bytes())));
+                }
                 if let Some(root) = root {
                     let label = shown(path.as_os_str().as_bytes());
-                    if !status.is_file() {
-                        return Err(format!("{}: the index must be a regular file", label));
-                    }
                     let target = fs::canonicalize(&path).map_err(|error| format!("{}: {}", label, error))?;
                     if !target.as_path().starts_with(root) {
                         return Err(format!("{}: index outside the staging folder", label));
