@@ -1,5 +1,7 @@
 # The library
 
+In a checked `.rt` function, slicing directly needs a bounds proof. The [mirror check](first-use.md) uses `get` instead.
+
 `read` takes an index as bytes. It gives one number for each byte, its role, or says where the file is broken. `field` finds the
 fields in these numbers. Nothing is copied. [specs/grammar.md](../specs/grammar.md) says what is accepted.
 
@@ -80,7 +82,7 @@ bazel_dep(name = "aptlint")
 git_override(
     module_name = "aptlint",
     remote = "https://github.com/BackendCat/aptlint.git",
-    tag = "v0.2.0",
+    tag = "v0.2.1",
 )
 
 bazel_dep(name = "rattle")

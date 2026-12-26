@@ -3,6 +3,11 @@
 Why does APT miss a dependency you listed in your repository?
 Before you publish, `aptlint` points to lines in the `Packages` index that can hide `Depends`.
 
+Use the Rattle library with `bazel_dep(name = "aptlint")` and the
+[overrides and caller](docs/first-use.md). Use `read` to reject a repeated Package field, even with changed case.
+In that project, `bazel build //:check && "$PWD/bazel-bin/check"` prints `reject duplicate package field`.
+Check [what can change](docs/guarantees.md#using-another-release) before updating.
+
 In a proved [Rattle](https://github.com/anthropics/rattle) build, the reader accepts exactly [this grammar](specs/grammar.md) and identifies the first broken line.
 The proof also checks the final decision. Given the counts, any unread path, any problem or no packages means failure.
 Tests cover the counts and the checks on dependencies.
