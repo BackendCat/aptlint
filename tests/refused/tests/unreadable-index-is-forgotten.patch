@@ -2,7 +2,7 @@
 +++ b/src/main.rt
 @@ -77,7 +77,7 @@
      }
-     for index in &found { check(index, &mut totals); }
+     for index in &found { check(index, &mut totals, root.as_ref()); }
  
 -    if totals.unread > 0 {
 +    if totals.unread > 0 && totals.packages == 0 {

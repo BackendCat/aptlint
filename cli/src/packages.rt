@@ -2,6 +2,8 @@
 
 use aptlint::{Fault, Refusal};
 use std::collections::HashMap;
+use std::ffi::OsStr;
+use std::path::PathBuf;
 
 pub struct Problem {
     /// The byte that the line is counted for.
@@ -26,7 +28,7 @@ const EMPTY: Record<'static> = Record {
 };
 
 /// How many records there are, and what is wrong. A broken line ends the reading, so then it is the only problem.
-pub fn check(bytes: &[u8]) -> (usize, Vec<Problem>) {
+pub fn check(bytes: &[u8], root: Option<&PathBuf>) -> (usize, Vec<Problem>) {
     let roles = match aptlint::read(bytes) {
         Ok(roles) => roles,
         Err(refusal) => return (0, vec![explain(bytes, refusal)]),
@@ -43,11 +45,19 @@ pub fn check(bytes: &[u8]) -> (usize, Vec<Problem>) {
         }
         let start = at;
         let mut record = EMPTY;
+        let mut filename = None;
+        let mut size = None;
         while let Some(field) = aptlint::field(&roles[at..]) {
             let name = &bytes[at..at + field.name];
             let value = trimmed(&bytes[at + field.name + 1..at + field.whole]);
             if let Some(message) = examine(&mut record, name, value) {
                 problems.push(Problem { at, message, quote: true });
+            } else if root.is_some() && !value.is_empty() {
+                if name.eq_ignore_ascii_case(b"Filename") {
+                    filename = Some((at, value));
+                } else if name.eq_ignore_ascii_case(b"Size") {
+                    size = std::str::from_utf8(value).ok().and_then(|n| n.parse::<u64>().ok());
+                }
             }
             at += field.whole;
         }
@@ -62,6 +72,12 @@ pub fn check(bytes: &[u8]) -> (usize, Vec<Problem>) {
         lacks(record.has_filename, "no Filename. APT can't fetch the package");
         lacks(record.has_size, "no Size. APT can't fetch the package");
         lacks(record.has_digest, "neither SHA256 nor SHA512. APT refuses to fetch a package without one of them");
+
+        if let (Some(root), Some((at, value)), Some(size)) = (root, filename, size) {
+            if let Err(message) = staged(root, value, size) {
+                problems.push(Problem { at, message, quote: true });
+            }
+        }
 
         let mut key = Vec::with_capacity(record.package.len() + record.version.len() + record.architecture.len() + 2);
         key.extend_from_slice(record.package);
@@ -83,6 +99,25 @@ pub fn check(bytes: &[u8]) -> (usize, Vec<Problem>) {
         }
     }
     (records, problems)
+}
+
+/// Resolve a package in a stable local tree. No package bytes are opened.
+fn staged(root: &PathBuf, name: &[u8], size: u64) -> Result<(), String> {
+    if name.starts_with(b"/") || name.split(|&b| b == b'/').any(|part| part == b"..") {
+        return Err(String::from("Filename must be relative to the repository, without a parent directory"));
+    }
+    let path = root.join(OsStr::from_bytes(name));
+    let missing = |error: std::io::Error| format!("cannot find the staged file named by Filename ({})", error);
+    let real = std::fs::canonicalize(&path).map_err(missing)?;
+    if !real.as_path().starts_with(root) {
+        return Err(String::from("Filename points outside the staging folder"));
+    }
+    let file = std::fs::metadata(&real).map_err(missing)?;
+    if !file.is_file() { return Err(String::from("Filename does not name a regular file")); }
+    if file.len() != size {
+        return Err(format!("Size says {} bytes but the staged file has {}", size, file.len()));
+    }
+    Ok(())
 }
 
 fn explain(bytes: &[u8], refusal: Refusal) -> Problem {
