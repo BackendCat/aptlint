@@ -14,7 +14,10 @@ def summary(values):
     if not seen:
         return "lost"
     dep = ", ".join(seen).strip()
-    return f"{len(values)} records, {dep}" if len(values) > 1 else dep
+    if len(values) > 1:
+        position = next(i for i, value in enumerate(values, 1) if value)
+        return f"{dep} ({position}/{len(values)})"
+    return dep
 
 
 def apt(path):
