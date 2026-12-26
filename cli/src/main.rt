@@ -31,7 +31,7 @@ or one such file, or - for standard input.
 With --staged, give one complete repository folder. Also check that each Filename
 points to a file of the stated Size under that root. No digest or Release check.
 
-Status: 0  Every index can be published.
+Status: 0  The checks requested found no problem.
         1  Something in an index is wrong. Each problem is on standard error with its line.
         2  An index could not be read, or the call is wrong.
 Do not publish after 1 or 2, or if the program ends in any other way.
@@ -57,11 +57,11 @@ fn main() {
     let paths = if staged { &arguments[1..] } else { &arguments[..] };
     for argument in paths {
         let word = argument.as_os_str().as_bytes();
-        if word == b"--help" || word == b"-h" {
+        if !staged && (word == b"--help" || word == b"-h") {
             say(HELP);
             exit(0);
         }
-        if word == b"--version" {
+        if !staged && word == b"--version" {
             say(&format!("aptlint {}\n", VERSION));
             exit(0);
         }
@@ -91,7 +91,7 @@ fn main() {
     for argument in paths {
         if argument.as_os_str().as_bytes() == b"-" {
             standard_input(&mut totals);
-        } else if let Err(message) = find::add(argument, &mut found) {
+        } else if let Err(message) = find::add(argument, &mut found, root.as_ref()) {
             tell(&format!("{}\n", message));
             totals.unread += 1;
         }

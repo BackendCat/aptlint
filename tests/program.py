@@ -240,6 +240,29 @@ An index is copied from the control files in the .deb files. Repair or remove th
         for args in [[], ["stage", "stage"], ["stage/Packages"], ["-"], ["absent"]]:
             self.expect(2, "--staged", *args)
 
+    def test_staged_indexes(self):
+        self.put("stage/pool/example.deb", b"x" * 17)
+        self.put("stage-two/Packages", BASE)
+        self.put("stage/index", BASE)
+        index = self.folder / "stage/Packages"
+        index.symlink_to("../stage-two/Packages")
+        self.expect(0, "stage")
+        self.assertIn("outside", self.expect(2, "--staged", "stage"))
+        index.unlink()
+        link = self.folder / "stage/link"
+        link.symlink_to("../stage-two")
+        self.assertIn("outside", self.expect(2, "--staged", "stage"))
+        link.unlink()
+        link.symlink_to(".")
+        index.symlink_to("index")
+        self.expect(0, "--staged", "stage")
+        index.unlink()
+        os.mkfifo(index)
+        self.assertIn("regular file", self.expect(2, "--staged", "stage"))
+        for arg in ("--help", "-h", "--version"):
+            self.expect(2, "--staged", arg)
+            self.expect(0, arg)
+
     def test_a_whole_repository(self):
         for suite in ["stable", "testing"]:
             for processor in ["amd64", "arm64"]:

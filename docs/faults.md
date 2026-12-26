@@ -113,3 +113,9 @@ has finished copying the pool and that the index and pool belong together.
 A matching length cannot tell you whether the bytes have changed.
 Aptly users can run this after publishing to a private folder and before
 making it public. For an index alone, omit `--staged`.
+
+Six faults in the publication trials still passed. Replacing a package
+with different bytes of the same length passed in each of five layouts
+(flat dpkg-scanpackages, apt-ftparchive, reprepro, an aptly snapshot and
+Pages). Deleting the Pages Release file also passed. Check digests and
+Release separately. Keep writers off the tree until the upload finishes.

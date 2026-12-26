@@ -15,7 +15,7 @@ pub struct Index {
 /// The kinds of compression that APT knows and this program can't read.
 const UNREADABLE: [&[u8]; 4] = [b".bz2", b".zst", b".lzma", b".lz4"];
 
-pub fn add(argument: &OsString, found: &mut Vec<Index>) -> Result<(), String> {
+pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>) -> Result<(), String> {
     let path = PathBuf::from(argument.clone());
     let failed = |error: std::io::Error| format!("{}: {}", shown(argument.as_os_str().as_bytes()), error);
     let status = fs::metadata(&path).map_err(failed)?;
@@ -31,6 +31,11 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>) -> Result<(), String> {
     while let Some(folder) = waiting.pop() {
         let failed = |error: std::io::Error| format!("{}: {}", shown(folder.as_os_str().as_bytes()), error);
         let real = fs::canonicalize(&folder).map_err(failed)?;
+        if let Some(root) = root {
+            if !real.as_path().starts_with(root) {
+                return Err(format!("{}: folder outside the staging folder", shown(folder.as_os_str().as_bytes())));
+            }
+        }
         if visited.contains(&real) { continue; }
         visited.push(real);
 
@@ -53,6 +58,16 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>) -> Result<(), String> {
             if status.is_dir() {
                 below.push(path);
             } else if is_index {
+                if let Some(root) = root {
+                    let label = shown(path.as_os_str().as_bytes());
+                    if !status.is_file() {
+                        return Err(format!("{}: the index must be a regular file", label));
+                    }
+                    let target = fs::canonicalize(&path).map_err(|error| format!("{}: {}", label, error))?;
+                    if !target.as_path().starts_with(root) {
+                        return Err(format!("{}: index outside the staging folder", label));
+                    }
+                }
                 readable = true;
                 put(path, found);
             } else if name.starts_with(b"Packages") && UNREADABLE.contains(&&name[8..]) {

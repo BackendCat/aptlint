@@ -6,4 +6,4 @@
 -    for index in &found { check(index, &mut totals, root.as_ref()); }
 +    for index in &found { check(index, &mut totals, None); }
 
-     if totals.unread > 0 {
+     let (status, last) = aptlint::conclusion(totals.packages, totals.problems, totals.unread, staged);

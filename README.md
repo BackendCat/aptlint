@@ -130,9 +130,9 @@ Publish only after 0.
 **aptly and reprepro** sign in the same step that writes the index. So let them write to a folder that isn't served, check that, and then copy it:
 
 ```bash
-reprepro -b /srv/staging includedeb stable new.deb
-aptlint --staged /srv/staging
-rsync -a /srv/staging/pool server:/srv/repository/      # the packages first, since the index names them
+reprepro -b /srv/staging includedeb stable new.deb &&
+aptlint --staged /srv/staging &&
+rsync -a /srv/staging/pool server:/srv/repository/ &&
 rsync -a /srv/staging/dists server:/srv/repository/
 ```
 
@@ -141,8 +141,11 @@ For aptly, use the public prefix, such as `~/.aptly/public/private`. For Pages, 
 A deb missing after concurrent publication can leave an index that looks fine by itself.
 The error points to its `Filename` line. Restore the file or regenerate the index.
 
-Use a stable tree you control. A package name must be relative, without `..`.
-A leading `./` works. A link must resolve to a regular file inside the root.
+Freeze the tree from the start of the check through upload. There is no lock or snapshot.
+A file can disappear after it was checked and the run can still return 0.
+Indexes must be regular files. Index and directory links must stay inside the root.
+A link to a package must also resolve there. A package name must be relative, without `..`.
+A leading `./` works. The package must be a regular file.
 Keep using `aptlint dists` for an index copy or a pool hosted elsewhere.
 
 ## What it finds
