@@ -3,7 +3,7 @@
 In a checked `.rt` function, slicing directly needs a bounds proof. The [mirror check](first-use.md) uses `get` instead.
 
 `read` takes an index as bytes. It gives one number for each byte, its role, or says where the file is broken. `field` finds the
-fields in these numbers. Nothing is copied. [specs/grammar.md](../specs/grammar.md) says what is accepted.
+fields by role. See [the grammar](../specs/grammar.md).
 
 [examples/depends](../examples/depends/src/main.rt) prints records with `Depends`. Put `Package` first:
 
@@ -54,8 +54,8 @@ fn needs(index: &[u8]) -> Result<Vec<(String, String)>, String> {
 - **The value** is `bytes[at + name + 1..at + whole]`. It has the blanks behind the colon, the line feeds and the indentation as they
   are in the file.
 
-`read` needs one byte of memory for each byte of the file. The names of a record are kept in a hash table with a fixed seed, so a
-file that is made for it can make `read` slow.
+Roles cost one byte per input byte. Duplicate checks copy the current record's field names.
+The hash table uses a fixed seed, so a crafted file can slow `read`.
 
 ## What is proved
 
