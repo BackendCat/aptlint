@@ -20,7 +20,7 @@ For each message: what the fault does to the users of a repository, and what to 
 | No `Package` | `apt-get update` fails for the whole repository. | |
 | No `Version` | The package can't be found. | |
 | No `Architecture` | dpkg warns. APT takes the package for one of this computer. | |
-| No `Filename`, no `Size`, or a `Size` that isn't a number | It can't be fetched: `Can't find a source`, `Repository is broken`, `Hash Sum mismatch`. | |
+| Missing `Filename` or missing or invalid `Size` | Downloads may fail. APT can read a numeric prefix. | Give only the byte count. |
 | Neither `SHA256` nor `SHA512` | It can't be fetched: `Insufficient information available to perform this download securely`. `MD5sum` isn't enough. | Make the index with a newer tool. |
 | A digest with capital letters or another length | It can't be fetched: `Hash Sum mismatch`, even if a second digest is right. | |
 | A `Description-md5` of another length | In Debian 12, `apt-get update` fails for everybody: `The package cache file is corrupted`. | Delete it, or make it right. |
