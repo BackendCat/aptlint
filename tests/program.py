@@ -57,6 +57,13 @@ class Program(Contents, unittest.TestCase):
                 self.assertIn("regular file", self.expect(2, *flags, "root"))
             d.rmdir()
 
+    def test_overlapping_inputs(self):
+        self.put("root/Packages", BASE)
+        self.put("root/Packages.gz", gzip.compress(BASE))
+        self.expect(0, "root/Packages", "root")
+        self.expect(0, "root", "root/Packages")
+        self.expect(0, "root", "root")
+
     def test_good_records(self):
         for content in [BASE, BASE.rstrip(), b"\n\n" + BASE + b"\n" + BASE,
                         before_depends(b"\tDepends: part of description\n .\n \xc3\xa9"),

@@ -35,7 +35,7 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
         return Ok(());
     }
 
-    let before = found.len();
+    let mut any_index = false;
     // Links can lead in circles and to the same folder twice.
     let mut visited: Vec<PathBuf> = Vec::new();
     let mut checked_links: Vec<PathBuf> = Vec::new();
@@ -93,6 +93,7 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
                         return Err(format!("{}: index outside the staging folder", label));
                     }
                 }
+                any_index = true;
                 readable = true;
                 if !seen { put(path, found); }
             } else if unsupported {
@@ -107,7 +108,7 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
         }
         while let Some(path) = below.pop() { waiting.push((path, required)); }
     }
-    if found.len() == before {
+    if !any_index {
         return Err(format!("{}: there is no Packages file in this folder or below it", shown(argument.as_os_str().as_bytes())));
     }
     Ok(())
