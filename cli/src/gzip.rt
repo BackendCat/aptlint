@@ -19,7 +19,7 @@ pub fn unpack(packed: &[u8]) -> Result<Vec<u8>, String> {
     let mut content = Vec::new();
     let mut rest = packed;
     loop {
-        let body = body(rest).ok_or(DAMAGED)?;
+        let body = body(rest, &crc).ok_or(DAMAGED)?;
         let (member, read) = inflated(body, MOST_CONTENT - content.len())?;
         let trailer = body.get(read..read + 8).ok_or(DAMAGED)?;
         if little(&trailer[..4]) != crc.sum(&member) || little(&trailer[4..]) != member.len() as u64 & 0xFFFFFFFF {
@@ -33,7 +33,7 @@ pub fn unpack(packed: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 /// What stands behind the header of a member.
-fn body(packed: &[u8]) -> Option<&[u8]> {
+fn body<'a>(packed: &'a [u8], crc: &Crc) -> Option<&'a [u8]> {
     if !begins(packed) || packed.len() < 18 || packed[2] != 8 { return None; }
     let flags = packed[3];
     if flags & 0xe0 != 0 { return None; }
@@ -46,7 +46,11 @@ fn body(packed: &[u8]) -> Option<&[u8]> {
             at += 1;
         }
     }
-    if flags & 2 != 0 { at += 2; }
+    if flags & 2 != 0 {
+        let expected = little(packed.get(at..at + 2)?);
+        if expected != crc.sum(&packed[..at]) & 0xffff { return None; }
+        at += 2;
+    }
     packed.get(at..)
 }
 

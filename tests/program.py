@@ -429,8 +429,22 @@ An index is copied from the control files in the .deb files. Repair or remove th
             self.same(gzip.compress(content[:1000]) + gzip.compress(content[1000:]) + bytes(777), content, "Packages.gz")
             named = subprocess.run(["bash", "-c", "gzip -c Packages"], cwd=self.folder, capture_output=True, check=True).stdout
             self.same(named, content, "Packages.gz")
+
+    def test_gzip_header_crc(self):
         body = gzip.compress(BASE)[10:]
-        self.same(b"\x1f\x8b\x08\x1f" + bytes(6) + b"\3\0abc" + b"name\0" + b"comment\0" + b"\0\0" + body, BASE, "Packages.gz")
+        for flags, extra in [(2, b""), (31, b"\3\0abcname\0comment\0")]:
+            header = b"\x1f\x8b\x08" + bytes([flags]) + bytes(6) + extra
+            crc = (zlib.crc32(header) & 0xffff).to_bytes(2, "little")
+            member = header + crc + body
+            self.same(member, BASE, "Packages.gz")
+            for at in [4, len(header) - 2, len(header), len(header) + 1]:
+                bad = bytearray(member)
+                bad[at] ^= 1
+                for prefix in [b"", gzip.compress(b"")]:
+                    self.put("Packages.gz", prefix + bad)
+                    self.assertIn("damaged", self.expect(2, "Packages.gz"))
+            self.put("Packages.gz", header + crc[:1])
+            self.expect(2, "Packages.gz")
 
     def test_many_gzip_members(self):
         # Each empty member takes 20 bytes. Only the last one holds a record.
