@@ -142,3 +142,26 @@ abbrev pub field : Key → Option Field
 field [] = None
 field (r ∷ rs) =
   cond (eqb r 1) (Some (record { name = 1 + run (λ x. eqb x 2) rs; whole = 1 + run (λ x. leb 2 x) rs })) None
+
+-- Final line in check mode. A path count precedes the unread suffix.
+--  could not be checked. Do not publish this.
+abbrev pub unread_suffix : List ℕ
+unread_suffix = [ 32, 99, 111, 117, 108, 100, 32, 110, 111, 116, 32, 98, 101, 32, 99, 104, 101, 99, 107, 101, 100, 46, 32, 68, 111, 32, 110, 111, 116, 32, 112, 117, 98, 108, 105, 115, 104, 32, 116, 104, 105, 115, 46, 10 ]
+
+-- An index is copied from the control files in the .deb files. Repair or remove the package, then make the index again.
+abbrev pub repair : List ℕ
+repair = [ 65, 110, 32, 105, 110, 100, 101, 120, 32, 105, 115, 32, 99, 111, 112, 105, 101, 100, 32, 102, 114, 111, 109, 32, 116, 104, 101, 32, 99, 111, 110, 116, 114, 111, 108, 32, 102, 105, 108, 101, 115, 32, 105, 110, 32, 116, 104, 101, 32, 46, 100, 101, 98, 32, 102, 105, 108, 101, 115, 46, 32, 82, 101, 112, 97, 105, 114, 32, 111, 114, 32, 114, 101, 109, 111, 118, 101, 32, 116, 104, 101, 32, 112, 97, 99, 107, 97, 103, 101, 44, 32, 116, 104, 101, 110, 32, 109, 97, 107, 101, 32, 116, 104, 101, 32, 105, 110, 100, 101, 120, 32, 97, 103, 97, 105, 110, 46, 10 ]
+
+-- If this one has to be empty, check the whole repository in one call.
+abbrev pub empty_index : List ℕ
+empty_index = [ 73, 102, 32, 116, 104, 105, 115, 32, 111, 110, 101, 32, 104, 97, 115, 32, 116, 111, 32, 98, 101, 32, 101, 109, 112, 116, 121, 44, 32, 99, 104, 101, 99, 107, 32, 116, 104, 101, 32, 119, 104, 111, 108, 101, 32, 114, 101, 112, 111, 115, 105, 116, 111, 114, 121, 32, 105, 110, 32, 111, 110, 101, 32, 99, 97, 108, 108, 46, 10 ]
+
+-- Check the staging folder and the packages, then make the indexes again.
+abbrev pub staging : List ℕ
+staging = [ 67, 104, 101, 99, 107, 32, 116, 104, 101, 32, 115, 116, 97, 103, 105, 110, 103, 32, 102, 111, 108, 100, 101, 114, 32, 97, 110, 100, 32, 116, 104, 101, 32, 112, 97, 99, 107, 97, 103, 101, 115, 44, 32, 116, 104, 101, 110, 32, 109, 97, 107, 101, 32, 116, 104, 101, 32, 105, 110, 100, 101, 120, 101, 115, 32, 97, 103, 97, 105, 110, 46, 10 ]
+
+abbrev pub conclusion : ℕ → ℕ → ℕ → Bool → ℕ × List ℕ
+conclusion packages problems unread staged =
+  cond (ltb 0 unread) (2, unread_suffix)
+    (cond (ltb 0 problems) (1, cond staged staging repair)
+      (cond (eqb packages 0) (1, empty_index) (0, [])))

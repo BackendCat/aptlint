@@ -31,6 +31,27 @@ pub struct Refusal {
     pub fault: Fault,
 }
 
+/// Status and final text after all indexes. For unread paths the caller
+/// puts the path count before this suffix. A clean run adds no text.
+#[total]
+pub fn conclusion(packages: usize, problems: usize, unread: usize, staged: bool) -> (u8, &'static str)
+    ensures { (result.0, result.1.now) ≡ specs.conclusion packages problems unread staged }
+{
+    if unread > 0 {
+        return (2, " could not be checked. Do not publish this.\n");
+    }
+    if problems > 0 {
+        if staged {
+            return (1, "Check the staging folder and the packages, then make the indexes again.\n");
+        }
+        return (1, "An index is copied from the control files in the .deb files. Repair or remove the package, then make the index again.\n");
+    }
+    if packages == 0 {
+        return (1, "If this one has to be empty, check the whole repository in one call.\n");
+    }
+    (0, "")
+}
+
 #[total]
 #[inline(always)]
 fn space(b: u8) -> bool
