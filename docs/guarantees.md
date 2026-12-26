@@ -7,6 +7,24 @@ promises say what is refused, and a program that refuses everything would keep t
 [src/lib.rt](../src/lib.rt), the theorems in [proofs/Reading.antt](../proofs/Reading.antt), the definitions in
 [specs/Lib.antt](../specs/Lib.antt). The names of tests are functions in [tests/program.py](../tests/program.py), if no file is named.
 
+## From file to exit status
+
+| Step in a check | How we know |
+|---|---|
+| Names and files stay put. The system reports read errors. | trusted |
+| Find every index, unpack it and compare copies. | tested, with a proof for deflate |
+| Turn bytes into lines and fields, or stop at the first broken line. | proved by `read` |
+| Check values and relations. Count packages, problems and unread paths across all inputs. | tested |
+| Choose the status and final diagnostic from those counts. | proved by [conclusion](../specs/Lib.antt) |
+| Add counts to messages, write them and return the status. | tested, with system calls trusted |
+
+One unread path gives 2 and the warning against publication. Otherwise any
+problem gives 1 and repair advice. Otherwise no packages gives 1 and the
+empty index advice. Only the remaining case gives 0 and no final diagnostic.
+The proof covers the exact last line for 1 and the suffix after the path
+count for 2. Missing a file or forgetting a problem can still turn a refusal
+into success. Help and version also return 0.
+
 ## Before you publish
 
 | Promise | Held by | Where |
