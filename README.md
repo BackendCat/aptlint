@@ -20,8 +20,8 @@ Add `--contents` to compare the packages with the SHA256 and SHA512 values in th
 
 ## Example
 
-Run this in the staging folder to check its indexes and the packages they list.
-In the index made by the script below, line 14 hides `Depends`. The shorter [Install](#install) example has the same error on line 3.
+[Install](#install) aptlint first. Run this in the staging folder.
+This example assumes the script below and a faulty description on line 14. The install example has it on line 3.
 Indent `It keeps old versions.` by one space in the package description. `Name:` stands for any field name.
 
 ```sh
