@@ -1,5 +1,7 @@
 # aptlint
 
+The [GitHub Action](#in-github-actions) now stops with status 2 if a gzip or xz index expands beyond 512 MiB.
+
 Why does APT miss a dependency you listed in your repository?
 Before you publish, `aptlint` points to lines in the `Packages` index that can hide `Depends`.
 
@@ -79,13 +81,15 @@ jobs:
           cd stage
           dpkg-scanpackages --multiversion pool > Packages
           gzip -k Packages
-      - uses: BackendCat/aptlint@f16ecf7c0d9c2ebccf9e0bc890ba2d8325d85b38
+      - uses: BackendCat/aptlint@119b3cc1296ca28247ce9898e9db0f57c3b6edf5
         with:
           path: stage
 ```
 
-This pinned Action checks indexes with 0.1.1. It lacks the 512 MiB decompression limit.
-Use the 0.2.1 CLI for that limit and for the staged file check.
+The Action runs aptlint 0.2.1. The 512 MiB limit applies to each compressed index after unpacking.
+If your workflow still uses 0.1.1, update the revision after `@`. That version can exhaust memory on a small compressed file.
+Both versions can report success with missing or wrong-sized packages. To check those too, run `aptlint --staged stage` on the complete repository.
+
 If you already generate indexes, use just the last step. Give it the staging folder
 to compare the plain and compressed copies. Publish only after status 0.
 
