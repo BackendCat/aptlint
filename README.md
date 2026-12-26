@@ -49,11 +49,11 @@ The last line gives it a small index with the same mistake:
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.1.0/aptlint-0.1.0-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c aptlint-0.1.0-linux-x86_64.tar.gz.sha256 &&
-  tar -xf aptlint-0.1.0-linux-x86_64.tar.gz &&
-  cd aptlint-0.1.0-linux-x86_64 &&
-  printf 'Package: backup-tool\nDescription: Copies files\nIt keeps old versions.\nDepends: rsync\n' | ./aptlint -
+curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.1.1/aptlint-0.1.1-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c aptlint-0.1.1-linux-x86_64.tar.gz.sha256 &&
+  tar -xf aptlint-0.1.1-linux-x86_64.tar.gz &&
+  cd aptlint-0.1.1-linux-x86_64 &&
+  ./aptlint - < examples/Packages
 ```
 
 <!-- output -->
@@ -67,7 +67,7 @@ An index is copied from the control files...
 
 On Debian or Ubuntu, `./aptlint /var/lib/apt/lists/*_Packages` checks the indexes that APT has already fetched. `sudo install aptlint /usr/local/bin/` puts it on your path.
 
-Whether GitHub built the archive from this repository: `gh attestation verify aptlint-0.1.0-linux-x86_64.tar.gz --repo BackendCat/aptlint`, in the folder where you began.
+Whether GitHub built the archive from this repository: `gh attestation verify aptlint-0.1.1-linux-x86_64.tar.gz --repo BackendCat/aptlint`, in the folder where you began.
 
 ## Use
 

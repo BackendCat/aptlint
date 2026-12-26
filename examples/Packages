@@ -1,4 +1,4 @@
 Package: backup-tool
-Description: Tool
+Description: Copies files
 It keeps old versions.
-Depends: tar
+Depends: rsync
