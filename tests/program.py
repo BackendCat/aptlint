@@ -265,6 +265,11 @@ An index is copied from the control files in the .deb files. Repair or remove th
             self.expect(2, "--staged", arg)
             self.expect(0, arg)
 
+    def test_help_cannot_skip_an_index(self):
+        for arg in ("--help", "-h", "--version"):
+            for args in [("absent", arg), (arg, "absent")]:
+                self.assertIn("on its own", self.expect(2, *args))
+
     def test_a_whole_repository(self):
         for suite in ["stable", "testing"]:
             for processor in ["amd64", "arm64"]:

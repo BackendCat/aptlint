@@ -61,6 +61,10 @@ fn main() {
     let paths = if contents { &arguments[2..] } else if staged { &arguments[1..] } else { &arguments[..] };
     for argument in paths {
         let word = argument.as_os_str().as_bytes();
+        if !staged && paths.len() > 1 && (word == b"--help" || word == b"-h" || word == b"--version") {
+            tell("aptlint: use --help, -h or --version on its own. For a file of this name, write ./ in front of it.\n");
+            exit(2);
+        }
         if !staged && (word == b"--help" || word == b"-h") {
             say(HELP);
             exit(0);
