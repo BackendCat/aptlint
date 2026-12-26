@@ -28,8 +28,8 @@ into success. Help and version return 0 on their own. Mixing either with an inde
 ## Before you publish
 
 Run `aptlint --staged --contents ROOT` on the complete repository and keep it unchanged through upload.
-If a package has the right length but different bytes, the error points to its `Filename` line.
-Restore the intended package or rebuild the indexes. Regenerate all checksums together.
+Fix field errors and rerun to check skipped records. A content mismatch points to `Filename`.
+Restore the package or rebuild the index and all checksums.
 
 | Promise | Held by | Where |
 |---|---|---|
