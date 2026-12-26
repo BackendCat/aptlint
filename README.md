@@ -159,7 +159,7 @@ After signing in, run `gh attestation verify aptlint-0.3.1-linux-x86_64.tar.gz -
 | `aptlint --staged ROOT` | Checks the indexes, package paths and sizes without reading package contents. |
 | `aptlint FOLDER` | Checks every `Packages`, `Packages.gz` and `Packages.xz` in the folder and below. |
 | `aptlint FILE...` | Checks these files. |
-| `make-index \| aptlint -` | Checks what comes from a pipe. Without `set -o pipefail`, nobody notices if `make-index` breaks off. |
+| `aptlint - < Packages` | Checks standard input. In a pipeline set `-o pipefail` to catch generator failures. |
 
 | Status | |
 |---|---|
