@@ -62,7 +62,7 @@ sid and experimental, Ubuntu universe, Kali, Devuan and Raspberry Pi OS are amon
 A `.deb` with one fault in its control file, given to each tool of Debian 13, by [tests/tools.py](../tests/tools.py). dpkg-deb
 refuses to build most of these, but packages are also made without it.
 
-| Fault in the `.deb` | dpkg-scanpackages 1.22.22 | aptly 1.6.1 | reprepro 5.4.6 | apt-ftparchive 3.0.4 |
+| Fault in the `.deb` | dpkg-scanpackages 1.22.22 | aptly 1.6.1 | reprepro 5.4.6+really5.3.2-1+deb13u1 | apt-ftparchive 3.0.4 |
 |---|---|---|---|---|
 | A line of the description not indented | stops | stops | **lets it in** | **lets it in** |
 | A comment | repairs it | stops | **lets it in** | **lets it in** |
