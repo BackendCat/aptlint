@@ -88,7 +88,7 @@ Restore the package or rebuild the index and all checksums.
 - **That a package can be installed.** An index can name a missing `.deb` unless checked with `--staged`, or lack a dependency that the
   program needs. After publishing, install from the repository once on a test computer.
 - **That APT will accept every checksum.** Form checks skip empty values. `--contents` rejects empty `SHA256` and `SHA512` fields.
-  Even with it, a stale `SHA1` or `MD5sum` still makes APT refuse the download. Only `SHA256` and `SHA512` are compared with the file.
+  Only `SHA256` and `SHA512` are compared. APT 2.8.4 rejects stale `SHA1` or `MD5sum`. APT 3.3.9 ignores them.
 - **That nothing is missing.** The line for each index that is in order has the number of packages. If yours has fewer than yesterday,
   look why.
 - **That an indented field is found.** ` Depends: x` below a description is text by the rules, and nobody can tell what was meant.

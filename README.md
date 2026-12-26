@@ -55,7 +55,7 @@ gpg --yes --clearsign --output InRelease Release
 
 Fix field errors and rerun. Content checks skip those records. For a mismatch at `Filename`,
 restore the package or rebuild the index with all checksums.
-A stale `SHA1` or `MD5sum` still makes APT refuse a download even when both strong digests match.
+With both strong digests correct, APT 2.8.4 rejects stale `SHA1` or `MD5sum`. APT 3.3.9 ignores them.
 
 If all is well, it prints a line for each index, and the script goes on:
 

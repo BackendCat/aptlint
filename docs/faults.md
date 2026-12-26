@@ -117,6 +117,6 @@ making it public. For an index alone, omit `--staged`.
 Run `aptlint --staged --contents ROOT` to catch a replacement of the same length.
 Status 1 means the file could not be read or did not match the index, or another
 check failed. Restore the intended package or rebuild the indexes from the
-intended pool. A stale SHA1 or MD5sum still makes APT refuse a download.
+intended pool. Rebuild all digests. APT 2.8.4 rejects stale SHA1 or MD5sum. APT 3.3.9 ignores them.
 For aptly use `aptly publish snapshot -skip-bz2 NAME` with your snapshot name.
 Check Release separately. Keep writers off the tree until the upload finishes.
