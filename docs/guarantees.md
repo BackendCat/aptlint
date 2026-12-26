@@ -15,11 +15,11 @@ promises say what is refused, and a program that refuses everything would keep t
 | Find every index, unpack it and compare copies. | tested, with a proof for deflate |
 | Turn bytes into lines and fields, or stop at the first broken line. | proved by `read` |
 | Check values and relations. Count packages, problems and unread paths across all inputs. | tested |
-| Choose the status and final diagnostic from those counts. | proved by [conclusion](../specs/Lib.antt) |
+| Choose the status and final diagnostic from the mode and counts. | proved by [conclusion](../specs/Lib.antt) |
 | Add counts to messages, write them and return the status. | tested, with system calls trusted |
 
 One unread path gives 2 and the warning against publication. Otherwise any
-problem gives 1 and repair advice. Otherwise no packages gives 1 and the
+problem gives 1 and repair advice for the index or staging folder. Otherwise no packages gives 1 and the
 empty index advice. Only the remaining case gives 0 and no final diagnostic.
 The proof covers the exact last line for 1 and the suffix after the path
 count for 2. Missing a file or forgetting a problem can still turn a refusal
