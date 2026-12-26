@@ -100,9 +100,9 @@ The value of `Depends` that each reader found, in a record that needs `needed`. 
 | No `Architecture` | needed | needed | warns | takes | needed | needed |
 | `Size: -1`, or 63 digits of SHA-256 | needed | needed | takes | takes | needed | needed |
 
-These readers have other tasks than a check before publishing, and several of them read on by intention. The records are in
-[tests/cases.py](../tests/cases.py), the calls in [tests/compare.py](../tests/compare.py) and [tests/compare.rs](../tests/compare.rs).
-APT was called by `apt_pkg.TagFile`, python-debian by `Deb822.iter_paragraphs` without APT, dpkg by `--update-avail`.
+See the [records](../tests/cases.py), [Python calls](../tests/compare.py) and [Rust calls](../tests/compare.rs).
+APT used `apt_pkg.TagFile`, dpkg `--update-avail`. Without APT, `Deb822.iter_paragraphs` can raise `UnicodeDecodeError`
+if both charset_normalizer and chardet are absent.
 
 ## A complete staging folder
 
