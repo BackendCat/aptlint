@@ -119,7 +119,7 @@ update the revision after `@`. That version can exhaust memory on a small compre
 The proved build is for x86-64 Linux with AVX2.
 [Mac, ARM Linux and older PCs](docs/portable.md) have optional `-unproved` downloads.
 Unproved means this build lacks Rattle's compiler proof.
-For these files set `file` as in [Download and check](docs/portable.md#download-and-check), then run
+Sign in to GitHub CLI. Set `file` as in [Download and check](docs/portable.md#download-and-check), then run
 `gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.3.1 --signer-workflow BackendCat/aptlint/.github/workflows/unproved.yml`.
 
 ### Proved build
@@ -149,7 +149,7 @@ An index is copied from the control files...
 On Debian or Ubuntu, `./aptlint /var/lib/apt/lists/*_Packages` checks uncompressed indexes that APT has already fetched.
 If APT stores only `.lz4` copies, the pattern matches nothing. Use a plain, gzip or xz index from the repository instead. `sudo install aptlint /usr/local/bin/` puts it on your path.
 
-Whether GitHub built the archive from this repository: `gh attestation verify aptlint-0.3.1-linux-x86_64.tar.gz --repo BackendCat/aptlint`, in the folder where you began.
+After signing in, run `gh attestation verify aptlint-0.3.1-linux-x86_64.tar.gz --repo BackendCat/aptlint` where you began.
 
 ## Use
 
