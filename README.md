@@ -4,7 +4,8 @@ Why does APT miss a dependency you listed in your repository?
 Before you publish, `aptlint` points to lines in the `Packages` index that can hide `Depends`.
 
 In a proved [Rattle](https://github.com/anthropics/rattle) build, the reader accepts exactly [this grammar](specs/grammar.md) and identifies the first broken line.
-Tests cover the checks on dependencies.
+The proof also checks the final decision. Given the counts, any unread path, any problem or no packages means failure.
+Tests cover the counts and the checks on dependencies.
 
 [![proved build](https://github.com/BackendCat/aptlint/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/aptlint/actions/workflows/proved.yml)
 [![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#install)
@@ -167,7 +168,7 @@ Keep using `aptlint dists` for an index copy or a pool hosted elsewhere.
 
 aptlint is written in [Rattle](https://github.com/anthropics/rattle), a language like Rust with a proof checker. A build with proofs checks that the reader takes a file exactly if it has [this form](specs/grammar.md), that each byte then belongs to one field or an empty line, and that a refusal names the first fault.
 
-The rest is tested, not proved: missing fields, digests, files and messages. [Each promise and what holds it](docs/guarantees.md).
+The decision from the totals and the final warning text are proved. Tests cover finding files, missing fields, digests, the totals and writing the messages. [Each promise and what holds it](docs/guarantees.md).
 
 ## Limits
 
