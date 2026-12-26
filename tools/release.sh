@@ -6,7 +6,12 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+umask 022
 version=$1
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && grep -Fxq "    version = \"$version\"," MODULE.bazel || {
+  echo "expected the version in MODULE.bazel" >&2
+  exit 1
+}
 if [[ -n $(git status --porcelain) ]]; then
   echo "there are changes without a commit, so nobody could make the same release" >&2
   exit 1
@@ -25,17 +30,28 @@ if [[ $("$program" --version) != "aptlint $version" ]]; then
 fi
 
 name=aptlint-$version-linux-x86_64
-out=.scratch/release
-rm -rf "${out:?}/${name:?}"
-mkdir -p "$out/$name"
+mkdir -p .scratch
+out=$(mktemp -d .scratch/pack.XXXXXXXX)
+trap 'rm -rf "${out:?}"' EXIT
+mkdir "$out/$name"
 install -m 755 "$program" "$out/$name/aptlint"
 tools/licenses.sh > "$out/$name/LICENSES-OF-OTHERS.txt"
-install -m 644 LICENSE "$out/$name/"
+
+# Only tracked documents, linked files and example inputs belong in the archive.
+git -c tar.umask=0022 archive HEAD -- \
+  LICENSE README.md CHANGELOG.md docs CONTRIBUTING.md SECURITY.md examples/Packages \
+  examples/depends/src/main.rt specs/grammar.md specs/Lib.antt src/lib.rt proofs/Reading.antt tests/apt.py \
+  tests/cases.py tests/compare.py tests/compare.rs tests/model.py tests/program.py tests/readme.py \
+  tests/tools.py | tar -xf - -C "$out/$name"
 
 committed=$(git log -1 --format=%ct)
-
-cd $out
-# Two runs give the same archive.
-tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$committed" -c "$name" | gzip -n9 > "$name.tar.gz"
-rm -rf "${name:?}"
-sha256sum "$name.tar.gz" | tee "$name.tar.gz.sha256"
+(
+  cd "$out"
+  tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$committed" -c "$name" | gzip -n9 > "$name.tar.gz"
+  sha256sum "$name.tar.gz" | tee "$name.tar.gz.sha256"
+  rm -r "${name:?}"
+)
+# Leave no files from a previous version in the upload.
+rm -rf .scratch/release
+mv "$out" .scratch/release
+trap - EXIT
