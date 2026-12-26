@@ -24,12 +24,11 @@ done
 
 cd "$folder"
 env -i HOME="$work/home" PATH=/usr/bin:/bin LC_ALL=C bash -euo pipefail <<'CHECK'
-cd examples
 status=0
-../aptlint . > actual 2>&1 || status=$?
+./aptlint - < examples/Packages > actual 2>&1 || status=$?
 test "$status" = 1
 diff -u - actual <<'EXPECTED'
-./Packages:3: package backup-tool: this line has no `Name:`, so APT can lose the field below it. If it belongs to the text above it, put a space in front of it
+standard input:3: package backup-tool: this line has no `Name:`, so APT can lose the field below it. If it belongs to the text above it, put a space in front of it
     It keeps old versions.
 aptlint: 1 problem. Do not publish this.
 An index is copied from the control files in the .deb files. Repair or remove the package, then make the index again.
