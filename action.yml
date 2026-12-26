@@ -1,5 +1,5 @@
 name: aptlint
-description: Check a staged APT repository before publication.
+description: Check APT package indexes before publication. This action skips the package files.
 inputs:
   path:
     description: Folder of indexes or one Packages file.
