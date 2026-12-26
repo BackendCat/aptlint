@@ -2,11 +2,16 @@
 
 ## 0.2.1 - 2026-12-26
 
+- Check files and sizes in a staged repository with `--staged ROOT`.
+- Refuse compressed indexes above 512 MiB unpacked with status 2.
+- Repair the test that plants an early stop after one problem.
 - Add optional unproved archives for Apple silicon, Intel Macs, ARM64 Linux
   and older x86-64 Linux processors. See [installation](docs/portable.md).
 - The proved x86-64 Linux archive ships independently.
 
 ## 0.2.0 - 2026-12-26
+
+Tagged but never published. The test for stopping early did not build.
 
 Run `aptlint --staged ROOT` on a complete local repository to catch
 missing files and wrong sizes. The ordinary index check stays the same.
