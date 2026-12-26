@@ -15,8 +15,8 @@ BAD_RELATIONS = [
     b"needed (>= )", b"needed (>=)", b"needed ()", b"needed (>= 1.0", b"needed >= 1.0)", b"(>= 1.0)", b"needed (>= 1.0) other",
     b"needed (>= 1.0) (<< 2.0)", b"needed (!= ), other", b"needed [amd64]", b"needed <!nocheck>", b"needed\n other", b"needed (=1)",
 ]
-# APT reads these, and installs the package without `other`.
-LOST_RELATIONS = [b"needed (>= 0.5, other (>= 1.0)", b"needed (>= 0.5 | other)", b"needed (>= 0.5,, other)"]
+# APT reads these, and installs the package without one of the two, or crashes at a `|` in the end.
+LOST_RELATIONS = [b"needed |", b"other, needed | ", b"needed (>= 0.5, other (>= 1.0)", b"needed (>= 0.5 | other)", b"needed (>= 0.5,, other)"]
 GOOD_RELATIONS = [
     b"needed (>= 1.0)", b"needed(<<2:1.0-1~rc1),other", b"needed | other", b"needed:any (>= 1.0) | other:amd64, more", b"needed,",
     b"needed , other ,", b"needed,\n other (>=\n 1.0)", b"\n needed", b"needed (> 1.0)", b"needed (1.0)", b"needed (== 1.0)",

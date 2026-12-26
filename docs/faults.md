@@ -26,8 +26,9 @@ For each message: what the fault does to the users of a repository, and what to 
 | A `Description-md5` of another length | In Debian 12, `apt-get update` fails for everybody: `The package cache file is corrupted`. | Delete it, or make it right. |
 | A relation that APT can't read in `Depends`, `Pre-Depends`, `Recommends`, `Suggests`, `Enhances`, `Conflicts`, `Breaks`, `Replaces` or `Provides`: `a,, b`, `a (>= )`, `a (>= 1.0`, `a b`, `a [amd64]` | `apt-get update` fails for the whole repository: `Problem parsing dependency`. APT then says that its lists can't be parsed, and installs nothing from other repositories either. | Write `a, b (>= 1.0) \| c`. Often a variable of the build was empty. |
 | A `)` is missing in such a field, and a later relation has one: `a (>= 1.0, b (>= 2.0)` | APT takes `1.0, b (>= 2.0` for the version. If it is content with `a`, it installs the package without `b`. | Write the `)`. |
-| `a (=1)` at the end of such a field | The same in APT 2.8. 3.0 reads it. | Put a space behind the `=`. |
-| An empty `Provides` | The same in APT 2.8. 3.0 reads it. | Delete the field. |
+| A `\|` at the end of such a field: `a \|` | APT takes the names in the next such field for the other choice, and installs the package without `a`, even if they stand in `Replaces`. If no such field follows, `apt-get install` crashes. | Delete the `\|`, or write what was meant. |
+| `a (=1)` or `a (1)` at the end of such a field | `apt-get update` fails for the whole repository in APT 2.8. 3.0 reads it. | Put a space behind the `=`. |
+| An empty `Provides` | `apt-get update` fails for the whole repository in APT 2.8. 3.0 reads it. | Delete the field. |
 | One version twice, with other contents | APT installs either one, and can install it again and again. | Give the new one a new version. |
 | `Packages.gz` or `Packages.xz` that isn't `Packages` | APT prefers the compressed one, so users stay with the old index. `gzip -k` without `-f` keeps an old file. | Compress again. |
 | No package in any index | Every package is gone from the repository. `dpkg-scanpackages` writes an empty file if it stops at one bad `.deb`. | Look at what the tool said. |
@@ -37,7 +38,7 @@ For each message: what the fault does to the users of a repository, and what to 
 These are against Policy or the description of the format, but APT reads them, and repositories that people use have them:
 
 - a field without a value (HashiCorp, Grafana, GitHub CLI and Caddy, as of 2026-12-26), except `Provides`. So an empty `Depends:` is not found either;
-- relations that Policy doesn't allow: a comma at the end, `(> 1)`, `(1)`, a version with a space;
+- relations that Policy doesn't allow: a comma at the end, `(> 1)`, `(1.0)`, a version with a space;
 - a capital letter in a name. APT offers `Package: Example` as `example`, but never finds it for `Depends: Example`;
 - `Provides: a (>= 1)` and `Provides: a | b`. APT warns, and ignores that name;
 - a `Multi-Arch`, `Essential`, `Important` or `Protected` with an unknown value. APT warns at each call;

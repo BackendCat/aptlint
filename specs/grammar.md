@@ -36,8 +36,8 @@ This is tested, not proved. [What happens otherwise](../docs/faults.md) says for
 - `SHA256` or `SHA512` is there. These two, `SHA1`, `MD5sum` and `Description-md5` have 64, 128, 40, 32 and 32 digits, with small
   letters. If one of them is there and empty, it counts as missing.
 - `Depends`, `Pre-Depends`, `Recommends`, `Suggests`, `Enhances`, `Conflicts`, `Breaks`, `Replaces` and `Provides` have names, each
-  with one `(OPERATOR VERSION)` behind it or none, and with `,` or `|` between them. This is what APT reads, and more than Policy
-  allows. A version has none of `(`, `,` and `|`. `Provides` isn't empty.
+  with one `(OPERATOR VERSION)` behind it or none, and with `,` or `|` between them. A `,` may stand at the end, a `|` may not. This is
+  what APT reads, and more than Policy allows. A version has none of `(`, `,` and `|`. `Provides` isn't empty.
 - Records of one index with the same `Package`, `Version` and `Architecture` have the same fields with the same values. Their order,
   the case of names and the blanks around a value don't count.
 - `Packages`, `Packages.gz` and `Packages.xz` of one folder have the same content.

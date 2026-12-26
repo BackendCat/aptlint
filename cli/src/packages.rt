@@ -199,6 +199,8 @@ fn after_relation(text: &[u8]) -> Option<&[u8]> {
     }
     match rest.first() {
         None => Some(rest),
+        // Behind a last `|`, APT takes the next field for the choice, or crashes.
+        Some(b'|') if rest[1..].trim_ascii_start().is_empty() => None,
         Some(b',' | b'|') => Some(rest[1..].trim_ascii_start()),
         Some(_) => None,
     }

@@ -6,6 +6,7 @@
   got the status 0. `apt-get update` fails at such a line for the whole repository. The nine fields with names of other packages are
   checked now, and an empty `Provides` is refused, which APT 2.8 can't read. Check your repository again if you used 0.1.0.
 - A lost `)`, as in `Depends: a (>= 1.0, b (>= 2.0)`, is refused. APT installs such a package without `b`.
+- A `|` at the end, as in `Depends: a |`, is refused. APT installs such a package without `a`, or crashes.
 - The archive includes the README, its documents and a `Packages` file with one missing space.
 
 ## 0.1.0 - 2026-12-26
