@@ -94,7 +94,7 @@ The value of `Depends` that each reader found, in a record that needs `needed`. 
 | `Depends: other` before it | needed | needed | refuses | refuses | **other** | **other** |
 | `dEpEnDs: other` before it | needed | needed | refuses | takes | **other** | **other** |
 | A zero byte in a value | needed | needed | takes | takes | needed | needed |
-| Windows line ends | needed | needed | warns | takes | refuses | needed, 6/9 |
+| Windows line ends | needed | needed | warns | takes | refuses | needed, 6/9 in 0.5.9. 0.5.21 treats CRLF as one newline. |
 | A byte that isn't UTF-8 | needed | needed | takes | takes | takes no bytes | takes no bytes |
 | `Version` on a second line | needed | needed | refuses | takes | needed | needed |
 | No `Architecture` | needed | needed | warns | takes | needed | needed |
