@@ -50,7 +50,7 @@ Restore the package or rebuild the index and all checksums.
 |---|---|---|
 | A broken line is the first one in the file. | proof, and tests for its number and reason against a second reader in Python | `read`: `stop`, `first_stop`, `line`; [tests/model.py](../tests/model.py) |
 | The message names the package of the line, if the record has a name. | tests | `test_package_of_a_problem` |
-| All missing fields and bad values of an index are found in one call, and the first 20 are shown. | tests | `test_all_problems_of_contents` |
+| Fix the first syntax error and rerun. Parsed indexes show up to 20 field problems each. | tests | `test_all_problems_of_contents` |
 | Nothing in an index or in the name of a file can control the terminal through a message. | tests | `test_no_control_bytes_in_messages` |
 
 ## Files and folders
