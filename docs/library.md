@@ -5,7 +5,7 @@ In a checked `.rt` function, slicing directly needs a bounds proof. The [mirror 
 `read` takes an index as bytes. It gives one number for each byte, its role, or says where the file is broken. `field` finds the
 fields in these numbers. Nothing is copied. [specs/grammar.md](../specs/grammar.md) says what is accepted.
 
-From [examples/depends](../examples/depends/src/main.rt), which prints what each package of an index needs:
+[examples/depends](../examples/depends/src/main.rt) prints records with `Depends`. Put `Package` first:
 
 <!-- example: examples/depends/src/main.rt 8-33 -->
 ```rust
