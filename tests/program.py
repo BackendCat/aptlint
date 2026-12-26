@@ -15,6 +15,7 @@ import unittest
 import zlib
 
 from cases import BAD_RELATIONS, BASE, GOOD_RELATIONS, LOST_RELATIONS, before_depends, cases
+from contents import Contents
 
 ROOT = Path(__file__).resolve().parents[1]
 PROGRAM = os.path.abspath(os.environ.get("APTLINT", ROOT / "bazel-bin/cli/cli"))
@@ -22,7 +23,7 @@ SEED = int(os.environ.get("APTLINT_SEED", "1"))
 FORMS = [("", bytes), (".gz", gzip.compress), (".xz", lzma.compress)]
 
 
-class Program(unittest.TestCase):
+class Program(Contents, unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.folder = Path(self.temporary.name)

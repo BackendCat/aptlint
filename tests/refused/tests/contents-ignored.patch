@@ -1,0 +1,9 @@
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -101,5 +101,5 @@
+         }
+     }
+-    for index in &found { check(index, &mut totals, root.as_ref(), contents); }
++    for index in &found { check(index, &mut totals, root.as_ref(), false); }
+
+     let (status, last) = aptlint::conclusion(totals.packages, totals.problems, totals.unread, staged);

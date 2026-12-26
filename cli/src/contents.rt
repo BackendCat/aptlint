@@ -1,0 +1,65 @@
+//! Compare one staged file with the strong digests of one record.
+
+use std::fs::File;
+use std::io::Read;
+use std::path::PathBuf;
+
+pub struct Digests<'a> {
+    pub sha256: Option<&'a [u8]>,
+    pub sha512: Option<&'a [u8]>,
+}
+
+impl<'a> Digests<'a> {
+    /// The caller has already checked the path, file type and size in a stable tree.
+    pub fn check(&self, path: &PathBuf, size: u64) -> Result<(), String> {
+        if self.sha256.is_none() && self.sha512.is_none() {
+            return Err(String::from("no usable SHA256 or SHA512 for the staged package"));
+        }
+        if self.sha256 == Some(b"") { return Err(String::from("the SHA256 field is empty")); }
+        if self.sha512 == Some(b"") { return Err(String::from("the SHA512 field is empty")); }
+        if self.sha256.is_some() && size >= 1u64 << 61 {
+            return Err(String::from("the staged file is too large for SHA256"));
+        }
+
+        let mut file = File::open(path).map_err(|e| format!("cannot open the staged package ({})", e))?;
+        let mut buffer = vec![0u8; 64 * 1024];
+        let mut left = size;
+        let mut small = sha256::start();
+        let mut large = sha2_512::start();
+        loop {
+            let n = file.read(&mut buffer).map_err(|e| format!("cannot read the staged package ({})", e))?;
+            if n == 0 { break; }
+            if n as u64 > left { return Err(String::from("the staged package grew while reading it")); }
+            left -= n as u64;
+            if self.sha256.is_some() {
+                small = sha256::add(small, &buffer[..n]).ok_or_else(|| String::from("too many bytes for SHA256"))?;
+            }
+            if self.sha512.is_some() {
+                large = sha2_512::add(large, &buffer[..n]).ok_or_else(|| String::from("too many bytes for SHA512"))?;
+            }
+        }
+        if left != 0 { return Err(String::from("the staged package ended before the stated Size")); }
+        if let Some(expected) = self.sha256 {
+            if !matches_hex(&sha256::finish(&small), expected) {
+                return Err(String::from("the staged package does not match SHA256. Restore the package or rebuild the index"));
+            }
+        }
+        if let Some(expected) = self.sha512 {
+            if !matches_hex(&sha2_512::finish(&large), expected) {
+                return Err(String::from("the staged package does not match SHA512. Restore the package or rebuild the index"));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn matches_hex(bytes: &[u8], expected: &[u8]) -> bool {
+    let digits = b"0123456789abcdef";
+    if expected.len() != bytes.len() * 2 { return false; }
+    for (i, &byte) in bytes.iter().enumerate() {
+        if expected[2 * i] != digits[(byte >> 4) as usize] || expected[2 * i + 1] != digits[(byte & 15) as usize] {
+            return false;
+        }
+    }
+    true
+}

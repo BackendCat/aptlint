@@ -4,6 +4,7 @@
 #![targets("x86_64-linux")]
 
 mod checksums;
+mod contents;
 mod find;
 mod gzip;
 mod packages;
@@ -24,15 +25,17 @@ const HELP: &str = "\
 Checks the Packages indexes of an apt repository before you sign and publish it.
 
 usage: aptlint PATH...
-       aptlint --staged ROOT
+       aptlint --staged [--contents] ROOT
 
 PATH is the folder of a repository, where every Packages, Packages.gz and Packages.xz is found and checked,
 or one such file, or - for standard input.
 With --staged, give one complete repository folder. Also check that each Filename
-points to a file of the stated Size under that root. No digest or Release check.
+points to a file of the stated Size under that root. Add --contents to read the
+packages and compare every SHA256 and SHA512 in the index. Keep the tree unchanged
+through publication. This does not check Release files or the published site.
 
 Status: 0  The checks requested found no problem.
-        1  Something in an index is wrong. Each problem is on standard error with its line.
+        1  An index or a staged package has a problem. Each problem is on standard error with its line.
         2  An index could not be read, or the call is wrong.
 Do not publish after 1 or 2, or if the program ends in any other way.
 ";
@@ -54,7 +57,8 @@ fn main() {
         exit(2);
     }
     let staged = arguments[0].as_os_str().as_bytes() == b"--staged";
-    let paths = if staged { &arguments[1..] } else { &arguments[..] };
+    let contents = staged && arguments.len() > 1 && arguments[1].as_os_str().as_bytes() == b"--contents";
+    let paths = if contents { &arguments[2..] } else if staged { &arguments[1..] } else { &arguments[..] };
     for argument in paths {
         let word = argument.as_os_str().as_bytes();
         if !staged && (word == b"--help" || word == b"-h") {
@@ -91,12 +95,12 @@ fn main() {
     for argument in paths {
         if argument.as_os_str().as_bytes() == b"-" {
             standard_input(&mut totals);
-        } else if let Err(message) = find::add(argument, &mut found, root.as_ref()) {
+        } else if let Err(message) = find::add(argument, &mut found, root.as_ref(), contents) {
             tell(&format!("{}\n", message));
             totals.unread += 1;
         }
     }
-    for index in &found { check(index, &mut totals, root.as_ref()); }
+    for index in &found { check(index, &mut totals, root.as_ref(), contents); }
 
     let (status, last) = aptlint::conclusion(totals.packages, totals.problems, totals.unread, staged);
     if status == 2 {
@@ -136,7 +140,7 @@ fn standard_input(totals: &mut Totals) {
     match unpack::any(packed) {
         Ok(bytes) => {
             let before = totals.problems;
-            let packages = examine("standard input", &bytes, totals, None);
+            let packages = examine("standard input", &bytes, totals, None, false);
             if totals.problems == before { say(&format!("standard input: {}\n", counted(packages, "package"))); }
         }
         Err(message) => {
@@ -147,7 +151,7 @@ fn standard_input(totals: &mut Totals) {
 }
 
 /// The first form of the index is checked, and the others have to be the same. Only an index in order gets a line on standard output.
-fn check(index: &Index, totals: &mut Totals, root: Option<&PathBuf>) {
+fn check(index: &Index, totals: &mut Totals, root: Option<&PathBuf>, contents: bool) {
     let before = totals.problems;
     let mut first: Option<(String, Vec<u8>)> = None;
     let mut others = String::new();
@@ -164,7 +168,7 @@ fn check(index: &Index, totals: &mut Totals, root: Option<&PathBuf>) {
         };
         match &first {
             None => {
-                packages = examine(&name, &bytes, totals, root);
+                packages = examine(&name, &bytes, totals, root, contents);
                 first = Some((name, bytes));
             }
             Some((checked, content)) => {
@@ -184,9 +188,9 @@ fn check(index: &Index, totals: &mut Totals, root: Option<&PathBuf>) {
     }
 }
 
-fn examine(name: &str, bytes: &[u8], totals: &mut Totals, root: Option<&PathBuf>) -> usize {
+fn examine(name: &str, bytes: &[u8], totals: &mut Totals, root: Option<&PathBuf>, contents: bool) -> usize {
     totals.indexes += 1;
-    let (packages, problems) = packages::check(bytes, root);
+    let (packages, problems) = packages::check(bytes, root, contents);
     for problem in &problems.shown {
         let line = aptlint::line(bytes, problem.at);
         tell(&format!("{}:{}: package {}: {}\n", name, line, text::package_at(bytes, problem.at), problem.message));

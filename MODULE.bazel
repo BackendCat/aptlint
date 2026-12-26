@@ -10,3 +10,11 @@ local_path_override(
     module_name = "rattle",
     path = ".cache/upstream/rattle",  # .bazelrc has this path too.
 )
+
+# The same streaming SHA-2 libraries as the portable build.
+bazel_dep(name = "passhash")
+git_override(
+    module_name = "passhash",
+    remote = "https://github.com/BackendCat/passhash.git",
+    commit = "6b1ea952a0d8c188460449b521560f891eab5dfa",
+)

@@ -3,7 +3,7 @@
 @@ -97,5 +97,5 @@
          }
      }
--    for index in &found { check(index, &mut totals, root.as_ref()); }
-+    for index in &found { check(index, &mut totals, None); }
+-    for index in &found { check(index, &mut totals, root.as_ref(), contents); }
++    for index in &found { check(index, &mut totals, None, contents); }
 
      let (status, last) = aptlint::conclusion(totals.packages, totals.problems, totals.unread, staged);

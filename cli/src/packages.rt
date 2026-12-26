@@ -42,7 +42,7 @@ const EMPTY: Record<'static> = Record {
 };
 
 /// How many records there are, and what is wrong. A broken line ends the reading, so then it is the only problem.
-pub fn check(bytes: &[u8], root: Option<&PathBuf>) -> (usize, Problems) {
+pub fn check(bytes: &[u8], root: Option<&PathBuf>, contents: bool) -> (usize, Problems) {
     let roles = match aptlint::read(bytes) {
         Ok(roles) => roles,
         Err(refusal) => return (0, Problems { shown: vec![explain(bytes, refusal)], count: 1 }),
@@ -58,14 +58,20 @@ pub fn check(bytes: &[u8], root: Option<&PathBuf>) -> (usize, Problems) {
             continue;
         }
         let start = at;
+        let before = problems.count;
         let mut record = EMPTY;
         let mut filename = None;
         let mut size = None;
+        let mut hashes = crate::contents::Digests { sha256: None, sha512: None };
         while let Some(field) = aptlint::field(&roles[at..]) {
             let name = &bytes[at..at + field.name];
             let value = trimmed(&bytes[at + field.name + 1..at + field.whole]);
             if let Some(message) = examine(&mut record, name, value) {
                 problems.push(Problem { at, message, quote: true });
+            } else if contents && name.eq_ignore_ascii_case(b"SHA256") {
+                hashes.sha256 = Some(value);
+            } else if contents && name.eq_ignore_ascii_case(b"SHA512") {
+                hashes.sha512 = Some(value);
             } else if root.is_some() && !value.is_empty() {
                 if name.eq_ignore_ascii_case(b"Filename") {
                     filename = Some((at, value));
@@ -88,7 +94,11 @@ pub fn check(bytes: &[u8], root: Option<&PathBuf>) -> (usize, Problems) {
         lacks(record.has_digest, "neither SHA256 nor SHA512. APT refuses to fetch a package without one of them");
 
         if let (Some(root), Some((at, value)), Some(size)) = (root, filename, size) {
-            if let Err(message) = staged(root, value, size) {
+            let result = staged(root, value, size).and_then(|path| {
+                // Bad records already fail. Avoid reading a package without usable evidence.
+                if contents && problems.count == before { hashes.check(&path, size) } else { Ok(()) }
+            });
+            if let Err(message) = result {
                 problems.push(Problem { at, message, quote: true });
             }
         }
@@ -122,7 +132,7 @@ pub fn check(bytes: &[u8], root: Option<&PathBuf>) -> (usize, Problems) {
 }
 
 /// Resolve a package in a stable local tree. No package bytes are opened.
-fn staged(root: &PathBuf, name: &[u8], size: u64) -> Result<(), String> {
+fn staged(root: &PathBuf, name: &[u8], size: u64) -> Result<PathBuf, String> {
     if name.starts_with(b"/") || name.split(|&b| b == b'/').any(|part| part == b"..") {
         return Err(String::from("Filename must be relative to the repository, without a parent directory"));
     }
@@ -137,7 +147,7 @@ fn staged(root: &PathBuf, name: &[u8], size: u64) -> Result<(), String> {
     if file.len() != size {
         return Err(format!("Size says {} bytes but the staged file has {}", size, file.len()));
     }
-    Ok(())
+    Ok(real)
 }
 
 fn explain(bytes: &[u8], refusal: Refusal) -> Problem {
