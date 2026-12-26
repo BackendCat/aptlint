@@ -33,7 +33,7 @@ curl -fLO "$url/$file" &&
     --source-ref refs/tags/v0.3.1 \
     --signer-workflow BackendCat/aptlint/.github/workflows/unproved.yml &&
   tar -xzf "$file" &&
-  cd "$name" &&
+  cd "./$name" &&
   ./aptlint --version
 ```
 

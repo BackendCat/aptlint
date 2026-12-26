@@ -83,7 +83,7 @@ jobs:
       - run: |
           mkdir stage
           cp -a pool stage/
-          cd stage
+          cd ./stage
           dpkg-scanpackages --multiversion pool > Packages
           gzip -k Packages
       - name: Check the staged packages
@@ -133,7 +133,7 @@ The last line gives it a small index with the same mistake:
 curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.3.1/aptlint-0.3.1-linux-x86_64.tar.gz{,.sha256}" &&
   sha256sum -c aptlint-0.3.1-linux-x86_64.tar.gz.sha256 &&
   tar -xf aptlint-0.3.1-linux-x86_64.tar.gz &&
-  cd aptlint-0.3.1-linux-x86_64 &&
+  cd ./aptlint-0.3.1-linux-x86_64 &&
   ./aptlint - < examples/Packages
 ```
 
