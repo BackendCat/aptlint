@@ -33,4 +33,4 @@ stanza also rejects repeated names regardless of case, missing index
 fields, bad counts or digest shapes and conflicting copies of a package
 version for one architecture. Empty indexes are valid. Check the .deb
 separately for omitted dependencies. [Limits](docs/guarantees.md) |
-[Reader comparison](docs/comparison.md) | [Build and API](docs/reader.md)
+[Reader comparison](docs/comparison.md) | [Build and API](docs/reader.md) | [Staging example](tests/publish.sh)

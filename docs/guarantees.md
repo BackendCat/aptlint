@@ -25,6 +25,7 @@ Command test names refer to [check.py](../tests/check.py).
 
 | Promise | Held by | Where |
 |---|---|---|
+| The command accepts the example exports from dpkg-scanpackages, apt-ftparchive, reprepro and aptly before signing. | tests | [publish.sh](../tests/publish.sh) |
 | The command accepts equivalent repeats and rejects differing fields for one literal Package, Version and Architecture in a file. | tests | test_identity, test_distant_records |
 | A large stanza cannot make the next stanza inherit its field names. | tests | test_many_names |
 | With plain stdin, a file, gzip or xz, content errors exit 1 and identify the line and package when available. | tests | test_comparison, test_package_and_line, test_file_and_decoders |

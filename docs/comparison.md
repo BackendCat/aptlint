@@ -86,5 +86,5 @@ sys.stdout.buffer.write(b"\xfe".join(b for _, b, _ in cases.cases()))') |
   cargo run --quiet --manifest-path "$probe/Cargo.toml"
 ```
 
-These are parser calls. No install, upgrade, package build or signing
+These comparison rows are parser calls. No install, upgrade or signing
 was attempted. No parser implementation was copied.

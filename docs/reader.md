@@ -89,3 +89,12 @@ prefix and the next byte or EOF. The separate repeat_at and UTF-8
 checks in Verdict can give an earlier offset. The independent
 [physical line tests](../tests/model.py) compare complete traces and
 first refusal lines.
+
+## Rehearse publication
+
+In a disposable trixie container with dpkg-dev, apt-utils, aptly,
+reprepro, gpg, gzip, xz-utils and stanza on PATH, run
+`bash tests/publish.sh`. It uses a temporary home, an invented .deb and
+private unsigned staging. The example exercises generation and checks,
+including the separate export after reprepro --export=never.
+It leaves its temporary tree for inspection until container removal.
