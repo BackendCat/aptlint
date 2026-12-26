@@ -432,6 +432,17 @@ An index is copied from the control files in the .deb files. Repair or remove th
         body = gzip.compress(BASE)[10:]
         self.same(b"\x1f\x8b\x08\x1f" + bytes(6) + b"\3\0abc" + b"name\0" + b"comment\0" + b"\0\0" + body, BASE, "Packages.gz")
 
+    def test_many_gzip_members(self):
+        # Each empty member takes 20 bytes. Only the last one holds a record.
+        self.put("Packages.gz", gzip.compress(b"") * 300_000 + gzip.compress(BASE))
+        self.expect(0, "Packages.gz")
+
+        # A large last member says nothing about the size of the earlier ones.
+        pieces = gzip.compress(BASE[:8]) + gzip.compress(b"") * 20_000
+        tail = gzip.compress(BASE[8:] + b"\n" * (1 << 20))
+        self.check(pieces + tail)
+        self.check(pieces + tail[:-1], 2)
+
     def test_xz_as_others_write_it(self):
         chance = random.Random(SEED)
         for content in self.contents():

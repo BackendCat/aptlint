@@ -52,10 +52,10 @@ fn body(packed: &[u8]) -> Option<&[u8]> {
 
 /// The content of a member, and how many bytes of the body it took.
 fn inflated(body: &[u8], left: usize) -> Result<(Vec<u8>, usize), &'static str> {
-    // The end of the file says how long the last member is. For any other this is a guess.
-    let guess = little(&body[body.len().saturating_sub(4)..]) as usize;
+    // The tail includes every later member. Its last four bytes describe only the last one.
+    // Start small and grow fourfold to keep allocation proportional to this member's output.
     let most = body.len().saturating_mul(MOST_GROWTH).saturating_add(64).min(left);
-    let mut room = guess.max(body.len().saturating_mul(3)).max(64).min(most);
+    let mut room = most.min(512);
     loop {
         let mut content = vec![0u8; room];
         match inflate(body, &mut content) {

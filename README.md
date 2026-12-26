@@ -231,7 +231,7 @@ The decision from the totals and the final warning text are proved. Tests cover 
 - Only `--staged --contents` detects a same-size swap. It does not compare `SHA1` or `MD5sum` with the file.
   An old `Release` file, a broken URL or a failed upload can still pass.
   Test a download from the published site separately.
-- A `Packages.gz` or `.xz` that unpacks to more than 512 MiB is refused with status 2. Earlier versions could use several gigabytes of memory on a small compressed file.
+- A `Packages.gz` or `.xz` that unpacks to more than 512 MiB is refused with status 2. A gzip index may contain any number of members, including empty ones. The limit applies to their combined contents.
 - `Packages.bz2`, `.zst`, `.lzma` and `.lz4` give status 2 with `--contents`, even beside a readable copy.
   Without it, they are ignored beside a readable copy.
 - An empty `Depends:` and names of missing packages can pass. Check [capital letters in package names and unusually long fields](docs/faults.md) separately.
