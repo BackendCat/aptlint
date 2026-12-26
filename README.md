@@ -1,7 +1,10 @@
 # aptlint
 
-Checks the `Packages` files of your own apt repository before you sign and publish them.<br>
-It finds what APT doesn't report, such as a line that makes a package lose its `Depends`.
+Why does APT miss a dependency you listed in your repository?
+Before you publish, `aptlint` points to lines in the `Packages` index that can hide `Depends`.
+
+In a proved [Rattle](https://github.com/anthropics/rattle) build, the reader accepts exactly [this grammar](specs/grammar.md) and identifies the first broken line.
+Tests cover the checks on dependencies.
 
 [![proved build](https://github.com/BackendCat/aptlint/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/aptlint/actions/workflows/proved.yml)
 [![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#install)
@@ -9,7 +12,24 @@ It finds what APT doesn't report, such as a line that makes a package lose its `
 
 ## Example
 
-A script that makes a repository, with the check before the signature:
+Check this folder and its subfolders. Line 14 hides `Depends`.
+Indent `It keeps old versions.` by one space in the package description. `Name:` stands for any field name.
+
+```sh
+aptlint .
+```
+
+<!-- publish says -->
+```text
+./Packages:14: package backup-tool: this line has no `Name:`, so APT can lose the field below it. If it belongs to the text above it, put a space in front of it
+    It keeps old versions.
+aptlint: 1 problem. Do not publish this.
+An index is copied from the control files in the .deb files. Repair or remove the package, then make the index again.
+```
+
+**Without the check your users find it.** `apt-get update` says nothing. APT takes that line and `Depends` for the name of one field, so it doesn't know what the package needs. The installation stops halfway, with `dependency problems - leaving unconfigured`, or with `field name 'It' must be followed by colon` if the `.deb` has the same fault. [Debian bug 1149125](https://bugs.debian.org/1149125) is about such a repository.
+
+Put the check before the signature in the script that builds your repository.
 
 <!-- publish -->
 ```bash
@@ -22,18 +42,6 @@ aptlint .                         # ends the script if something is wrong
 apt-ftparchive release . > Release
 gpg --yes --clearsign --output InRelease Release
 ```
-
-One package was made by a tool that forgot to indent the second line of the description. `apt-ftparchive` copies that without a word. Then:
-
-<!-- publish says -->
-```text
-./Packages:14: package backup-tool: this line has no `Name:`, so APT can lose the field below it. If it belongs to the text above it, put a space in front of it
-    It keeps old versions.
-aptlint: 1 problem. Do not publish this.
-An index is copied from the control files in the .deb files. Repair or remove the package, then make the index again.
-```
-
-**Without the check your users find it.** `apt-get update` says nothing. APT takes that line and `Depends` for the name of one field, so it doesn't know what the package needs. The installation stops halfway, with `dependency problems - leaving unconfigured`, or with `field name 'It' must be followed by colon` if the `.deb` has the same fault. [Debian bug 1149125](https://bugs.debian.org/1149125) is about such a repository.
 
 If all is well, it prints a line for each index, and the script goes on:
 
@@ -79,7 +87,7 @@ Whether GitHub built the archive from this repository: `gh attestation verify ap
 
 | Status | |
 |---|---|
-| 0 | Every index can be published. |
+| 0 | No problem found in the indexes checked. |
 | 1 | Something is wrong. It is on standard error, with its line. |
 | 2 | An index could not be read, or the call is wrong. |
 
@@ -97,7 +105,7 @@ rsync -a /srv/staging/dists server:/srv/repository/
 ## What it finds
 
 - broken lines, comments, a field that stands twice, Windows line ends, text that isn't UTF-8;
-- a package without `Version`, `Architecture`, `Filename`, `Size` or `SHA256`, and digests that can't be right;
+- a package missing `Version`, `Architecture`, `Filename` or `Size`, missing both `SHA256` and `SHA512`, or with a malformed digest;
 - a `Depends` or another list of packages that APT can't read, which stops `apt-get update` for everybody;
 - one version of a package twice, with different contents;
 - a `Packages.gz` or `Packages.xz` that holds something else than `Packages`;
@@ -105,7 +113,7 @@ rsync -a /srv/staging/dists server:/srv/repository/
 
 [Each fault and its repair](docs/faults.md).
 
-**Wrong alarms.** It refused none of 62 public indexes with 663,041 packages, such as those of Debian, PostgreSQL, Docker and HashiCorp (2026-12-26). If it refuses one that APT reads well, [tell us](https://github.com/BackendCat/aptlint/issues).
+**Wrong alarms.** It refused none of 62 public indexes with 663,041 packages, such as those of Debian, PostgreSQL, Docker and HashiCorp (2026-12-26).
 
 ## Compared to
 
@@ -132,6 +140,8 @@ The rest is tested, not proved: missing fields, digests, files and messages. [Ea
 - [What aptlint promises](docs/guarantees.md)
 - [The library, for programs in Rattle](docs/library.md)
 - [How to build, prove and test](CONTRIBUTING.md)
+
+Did it find something, or miss something? [Tell us](https://github.com/BackendCat/aptlint/issues)
 
 ## License
 
