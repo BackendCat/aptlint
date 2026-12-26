@@ -1,10 +1,8 @@
 --- a/src/find.rt
 +++ b/src/find.rt
-@@ -36,7 +36,6 @@
-                 return Err(format!("{}: folder outside the staging folder", shown(folder.as_os_str().as_bytes())));
-             }
-         }
--        if visited.contains(&real) { continue; }
-         visited.push(real);
- 
-         let mut names: Vec<Vec<u8>> = Vec::new();
+@@ -53,5 +53,4 @@
+         // Check the links again through dists, but count each index once.
+         let seen = visited.contains(&real);
+-        if seen && (!required || checked_links.contains(&real)) { continue; }
+         if required { checked_links.push(real.clone()); }
+         if !seen { visited.push(real); }
