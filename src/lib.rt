@@ -1,5 +1,8 @@
 #![targets("x86_64-linux")]
 
+use std::collections::HashSet;
+ghost { from native.List use get_or };
+
 #[total]
 #[inline(always)]
 fn space(b: u8) -> bool
@@ -57,7 +60,10 @@ fn value(previous: u8, b: u8) -> u8
 fn next(previous: u8, b: u8) -> u8
     ensures { result ≡ specs.next previous b }
 {
-    if previous == 4 { return value(previous, b); }
+    if previous == 4 {
+        if b >= 32 && b != 127 { return 4; }
+        return value(previous, b);
+    }
     if previous == 1 || previous == 2 { return name(b); }
     if previous == 3 || previous == 7 { return value(previous, b); }
     head(previous, b)
@@ -74,7 +80,7 @@ fn finish(previous: u8) -> u8
 
 /// One role for each byte before the first syntax error, and zero or the reason.
 #[total]
-pub fn boundaries(bytes: &[u8]) -> (Vec<u8>, u8)
+fn boundaries(bytes: &[u8]) -> (Vec<u8>, u8)
     ensures { result ≡ specs.walk 0 [] bytes.now }
 {
     let mut roles = Vec::with_capacity(bytes.len());
@@ -87,9 +93,6 @@ pub fn boundaries(bytes: &[u8]) -> (Vec<u8>, u8)
     }
     (roles, finish(previous))
 }
-
-use std::collections::HashSet;
-ghost { from native.List use get_or };
 
 #[total]
 fn lower(b: u8) -> u8
@@ -110,16 +113,25 @@ fn insert(names: &mut HashSet<Vec<u8>>, key: Vec<u8>) -> bool
 fn duplicate(bytes: &[u8], roles: &[u8]) -> Option<usize>
     ensures { result ≡ specs.repeat_at bytes.now 0 specs.empty [] roles.now }
 {
-    let mut names = HashSet::new();
-    let mut key = Vec::new();
+    let mut names = HashSet::with_capacity(24);
+    let mut key = Vec::with_capacity(16);
     let mut i = 0;
     for &role in roles {
         if i >= bytes.len() { return Some(i); }
+        if role > 3 {
+            i += 1;
+            continue;
+        }
         let b = bytes[i];
         prove! { b ≡ get_or bytes.now i 0 };
         if role == 0 {
-            names = HashSet::new();
-            key = Vec::new();
+            // A single large stanza must not tax every later clear.
+            if names.len() > 64 {
+                names = HashSet::with_capacity(24);
+            } else {
+                names.clear();
+            }
+            key.clear();
             i += 1;
             continue;
         }
@@ -130,7 +142,7 @@ fn duplicate(bytes: &[u8], roles: &[u8]) -> Option<usize>
         }
         if role == 3 && b == b':' {
             if !insert(&mut names, key) { return Some(i); }
-            key = Vec::new();
+            key = Vec::with_capacity(16);
             i += 1;
             continue;
         }
@@ -155,4 +167,21 @@ pub fn read(bytes: &[u8]) -> (Vec<u8>, usize, u8)
         if invalid < at { return (roles, invalid, 15); }
     }
     (roles, at, code)
+}
+
+/// Line of the first refusal. A pending empty header fails on lookahead.
+#[total]
+pub fn line(bytes: &[u8], at: usize, reason: u8) -> usize
+    ensures { result ≡ specs.line_number at reason 0 1 bytes.now }
+{
+    let mut i = 0;
+    let mut number = 1;
+    for &b in bytes {
+        if i == at { return number; }
+        i += 1;
+        if b == b'\n' && !(reason == 9 && i == at) {
+            number += 1;
+        }
+    }
+    number
 }

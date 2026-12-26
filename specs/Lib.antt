@@ -56,7 +56,6 @@ walk previous prefix (b ∷ rest) =
   let role = next previous b in
   cond (ltb role 8) (walk role (prefix ++ [ role ]) rest) (prefix, role)
 
-
 abbrev pub Key : Type 0
 Key = List ℕ
 
@@ -116,3 +115,10 @@ Lines p (b ∷ bs) (r ∷ rs) = (r ≡ next p b) × (r < 8) × Lines r bs rs
 
 abbrev pub Reading : Key → Key → Type 0
 Reading bytes roles = Lines 0 bytes roles × IsUtf8 bytes × (repeat_at bytes 0 empty [] roles ≡ None)
+
+abbrev pub line_number : ℕ → ℕ → ℕ → ℕ → Key → ℕ
+line_number at reason i line [] = line
+line_number at reason i line (b ∷ bs) =
+  let pending = eqb reason 9 && eqb (i + 1) at in
+  let advance = eqb b 10 && not pending in
+  cond (eqb i at) line (line_number at reason (i + 1) (cond advance (line + 1) line) bs)

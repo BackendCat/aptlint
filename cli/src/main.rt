@@ -15,11 +15,7 @@ fn main() {
 
     let (roles, at, reason) = stanza::read(&bytes);
     if reason != 0 {
-        let mut position = at;
-        if reason == 9 && at > 0 && bytes[at - 1] == b'\n' {
-            position -= 1;
-        }
-        reject(&bytes, position, repair(reason));
+        report(&bytes, at, reason, repair(reason));
     }
     packages::check(&bytes, &roles);
 }
@@ -43,23 +39,29 @@ fn repair(reason: u8) -> &'static str {
 }
 
 fn reject(bytes: &[u8], at: usize, message: &str) -> ! {
-    let mut line = 1;
+    report(bytes, at, 0, message)
+}
+
+fn report(bytes: &[u8], at: usize, reason: u8, message: &str) -> ! {
+    let line = stanza::line(bytes, at, reason);
+    let mut remaining = line - 1;
     let mut start = 0;
     let mut package = "?";
     for i in 0..at {
         if bytes[i] != b'\n' { continue; }
-        line += 1;
+        if remaining == 0 { break; }
+        remaining -= 1;
         if start == i { package = "?"; }
         if i - start >= 8 && bytes[start..start + 8].eq_ignore_ascii_case(b"Package:") {
             package = package_name(&bytes[start + 8..i]);
         }
         start = i + 1;
     }
-    if at == start && at < bytes.len() && bytes[at] != b'\n' {
-        let mut end = at;
+    if start < bytes.len() && bytes[start] != b'\n' {
+        let mut end = start;
         while end < bytes.len() && bytes[end] != b'\n' { end += 1; }
-        if end - at >= 8 && bytes[at..at + 8].eq_ignore_ascii_case(b"Package:") {
-            package = package_name(&bytes[at + 8..end]);
+        if end - start >= 8 && bytes[start..start + 8].eq_ignore_ascii_case(b"Package:") {
+            package = package_name(&bytes[start + 8..end]);
         }
     }
     eprintln!("{}:{}: package {}: {}", label(), line, package, message);

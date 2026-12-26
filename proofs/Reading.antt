@@ -76,3 +76,19 @@ taken xs rs out reading (roles, inl (_, e)) =
   let parsed = complete 0 xs rs [] reading.0 in
   (grind only (parsed, reading.2, e), grind only (roles, parsed))
 taken xs rs out reading (_, inr (_, bad, _, _, _)) = absurd (bad reading.1)
+
+-- Zero belongs to an empty line. One starts a new field. All other
+-- roles inherit an owner from the immediately preceding byte.
+abbrev pub Owned : ℕ → Key → Key → Type 0
+Owned p [] [] = p < 8
+Owned _ [] (_ ∷ _) = ⊥
+Owned _ (_ ∷ _) [] = ⊥
+Owned p (b ∷ bs) (r ∷ rs) =
+  (r ≡ 0 → b ≡ 10) × (1 < r → 0 < p) × Owned r bs rs
+
+pub owned : (p : ℕ) (xs rs : Key) → p < 8 → Lines p xs rs → Owned p xs rs
+owned _ [] [] bound _ = bound
+owned _ [] (_ ∷ _) _ bad = absurd bad
+owned _ (_ ∷ _) [] _ bad = absurd bad
+owned p (b ∷ bs) (r ∷ rs) bound ok =
+  (λ sep. grind (ok.0, sep), λ more. grind (ok.0, ok.1, more), owned r bs rs ok.1 ok.2)
