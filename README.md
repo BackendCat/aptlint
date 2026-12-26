@@ -107,7 +107,7 @@ For indexes alone, replace the last step with the following one. Look in the job
           path: stage
 ```
 
-If a suite is a link, use the 0.3.1 download above. For indexes alone, omit
+For indexes alone, omit
 `--staged --contents`.
 
 The Action runs aptlint 0.3.1. It checks the indexes even if the packages are elsewhere.
