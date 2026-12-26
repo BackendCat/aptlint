@@ -40,14 +40,14 @@ def main():
         (work / "bin/gpg").chmod(0o755)
         (work / "staging/pool").mkdir(parents=True)
         (work / "staging/pool/other-tool_2.1_amd64.deb").write_bytes(deb(OTHER.encode()))
-        script = block(readme, "script").replace("/srv/staging", str(work / "staging"))
+        script = block(readme, "publish").replace("/srv/staging", str(work / "staging"))
         for control, status in [(BAD, 1), (GOOD, 0)]:
             (work / "staging/pool/backup-tool_2.1_amd64.deb").write_bytes(deb(control.encode()))
             run = subprocess.run(["bash", "-c", script], env=os.environ | {"PATH": f"{work / 'bin'}:{os.environ['PATH']}"},
                                  capture_output=True, text=True, timeout=60)
             if run.returncode != status or (work / "staging/InRelease").exists() != (status == 0):
                 sys.exit(f"the script ended with {run.returncode} instead of {status}: {run.stderr}")
-            shown = block(readme, "output") if status else "./Packages: 2 packages, the same in Packages.gz\n"
+            shown = block(readme, "publish says") if status else "./Packages: 2 packages, the same in Packages.gz\n"
             if shown not in readme or run.stdout + run.stderr != shown:
                 sys.exit(f"README.md shows another output than this:\n{run.stdout}{run.stderr}")
     print("README.md and docs/library.md show the example as it is")

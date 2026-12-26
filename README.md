@@ -11,7 +11,7 @@ It finds what APT doesn't report, such as a line that makes a package lose its `
 
 A script that makes a repository, with the check before the signature:
 
-<!-- script -->
+<!-- publish -->
 ```bash
 #!/bin/bash
 set -euo pipefail
@@ -25,7 +25,7 @@ gpg --yes --clearsign --output InRelease Release
 
 One package was made by a tool that forgot to indent the second line of the description. `apt-ftparchive` copies that without a word. Then:
 
-<!-- output -->
+<!-- publish says -->
 ```text
 ./Packages:14: package backup-tool: this line has no `Name:`, so APT can lose the field below it. If it belongs to the text above it, put a space in front of it
     It keeps old versions.
@@ -45,14 +45,29 @@ If all is well, it prints a line for each index, and the script goes on:
 
 You need x86-64 Linux and a processor with AVX2: `grep -c avx2 /proc/cpuinfo` prints more than 0. The program is one file and needs no glibc or other libraries. It was tried on Debian 12 and 13 and Ubuntu 24.04 and 26.04.
 
+The last line gives it a small index with the same mistake:
+
+<!-- script -->
 ```sh
-curl -LO https://github.com/BackendCat/aptlint/releases/download/v0.1.0/aptlint-0.1.0-linux-x86_64.tar.gz
-curl -LO https://github.com/BackendCat/aptlint/releases/download/v0.1.0/aptlint-0.1.0-linux-x86_64.tar.gz.sha256
-sha256sum -c aptlint-0.1.0-linux-x86_64.tar.gz.sha256 && tar -xf aptlint-0.1.0-linux-x86_64.tar.gz
-sudo install aptlint-0.1.0-linux-x86_64/aptlint /usr/local/bin/
+curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.1.0/aptlint-0.1.0-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c aptlint-0.1.0-linux-x86_64.tar.gz.sha256 &&
+  tar -xf aptlint-0.1.0-linux-x86_64.tar.gz &&
+  cd aptlint-0.1.0-linux-x86_64 &&
+  printf 'Package: backup-tool\nDescription: Copies files\nIt keeps old versions.\nDepends: rsync\n' | ./aptlint -
 ```
 
-Whether GitHub built it from this repository: `gh attestation verify aptlint-0.1.0-linux-x86_64.tar.gz --repo BackendCat/aptlint`.
+<!-- output -->
+```text
+standard input:3: package backup-tool: this line has no `Name:`...
+    It keeps old versions.
+aptlint: 1 problem. Do not publish this.
+An index is copied from the control files...
+```
+<!-- status 1 -->
+
+On Debian or Ubuntu, `./aptlint /var/lib/apt/lists/*_Packages` checks the indexes that APT has already fetched. `sudo install aptlint /usr/local/bin/` puts it on your path.
+
+Whether GitHub built the archive from this repository: `gh attestation verify aptlint-0.1.0-linux-x86_64.tar.gz --repo BackendCat/aptlint`, in the folder where you began.
 
 ## Use
 
