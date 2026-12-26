@@ -1,0 +1,89 @@
+#![targets("x86_64-linux")]
+
+#[total]
+#[inline(always)]
+fn space(b: u8) -> bool
+    ensures { result ≡ specs.space b }
+{
+    b == b' ' || b == b'\t'
+}
+
+#[total]
+#[inline(always)]
+fn printable(b: u8) -> bool
+    ensures { result ≡ specs.printable b }
+{
+    b >= 33 && b < 127
+}
+
+#[total]
+#[inline(always)]
+fn head(previous: u8, b: u8) -> u8
+    ensures { result ≡ specs.head previous b }
+{
+    if space(b) {
+        return if previous == 0 { 8 } else { 7 };
+    }
+    if previous == 6 { return 9; }
+    if b == b'\n' { return 0; }
+    if b == b'#' || b == b'-' || b == b':' { return 10; }
+    if printable(b) { 1 } else { 10 }
+}
+
+#[total]
+#[inline(always)]
+fn name(b: u8) -> u8
+    ensures { result ≡ specs.name b }
+{
+    if b == b':' { return 3; }
+    if printable(b) { 2 } else { 11 }
+}
+
+#[total]
+#[inline(always)]
+fn value(previous: u8, b: u8) -> u8
+    ensures { result ≡ specs.value previous b }
+{
+    if b == b'\n' {
+        if previous == 7 { return 12; }
+        return if previous == 3 { 6 } else { 5 };
+    }
+    if space(b) { return previous; }
+    if b < 32 || b == 127 { 13 } else { 4 }
+}
+
+#[total]
+#[inline(always)]
+fn next(previous: u8, b: u8) -> u8
+    ensures { result ≡ specs.next previous b }
+{
+    if previous == 4 { return value(previous, b); }
+    if previous == 1 || previous == 2 { return name(b); }
+    if previous == 3 || previous == 7 { return value(previous, b); }
+    head(previous, b)
+}
+
+#[total]
+fn finish(previous: u8) -> u8
+    ensures { result ≡ specs.finish previous }
+{
+    if previous == 1 || previous == 2 { return 11; }
+    if previous == 3 || previous == 6 { return 9; }
+    if previous == 7 { 12 } else { 0 }
+}
+
+/// One role for each byte before the first syntax error, and zero or the reason.
+#[total]
+pub fn boundaries(bytes: &[u8]) -> (Vec<u8>, u8)
+    ensures { result ≡ specs.walk 0 [] bytes.now }
+{
+    let mut roles = Vec::with_capacity(bytes.len());
+    let mut previous = 0;
+    for &b in bytes {
+        let role = next(previous, b);
+        if role >= 8 { return (roles, role); }
+        roles.push(role);
+        previous = role;
+    }
+    (roles, finish(previous))
+}

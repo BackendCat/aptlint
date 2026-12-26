@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use
+    Bool, List, [], cond, eqb, false, leb, ltb, refl, true, ℕ, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌
+
+-- A role also says what can come next. Zero starts a fresh stanza.
+-- 0 separator, 1 initial, 2 name, 3 colon or padding, 4 value,
+-- 5 field LF, 6 pending LF after an empty header, 7 indentation.
+-- Higher numbers are refusals. See grammar.md and the command's messages.
+
+abbrev pub space : ℕ → Bool
+space b = eqb b 32 || eqb b 9
+
+abbrev pub printable : ℕ → Bool
+printable b = leb 33 b && ltb b 127
+
+abbrev pub head : ℕ → ℕ → ℕ
+head previous b =
+  cond (space b) (cond (eqb previous 0) 8 7)
+  (cond (eqb previous 6) 9
+  (cond (eqb b 10) 0
+  (cond (eqb b 35 || eqb b 45 || eqb b 58) 10
+  (cond (printable b) 1 10))))
+
+abbrev pub name : ℕ → ℕ
+name b = cond (eqb b 58) 3 (cond (printable b) 2 11)
+
+abbrev pub value : ℕ → ℕ → ℕ
+value previous b =
+  cond (eqb b 10) (cond (eqb previous 7) 12 (cond (eqb previous 3) 6 5))
+  (cond (space b) previous
+  (cond (ltb b 32 || eqb b 127) 13 4))
+
+abbrev pub next : ℕ → ℕ → ℕ
+next previous b =
+  cond (eqb previous 4) (value previous b)
+  (cond (eqb previous 1 || eqb previous 2) (name b)
+  (cond (eqb previous 3 || eqb previous 7) (value previous b) (head previous b)))
+
+abbrev pub finish : ℕ → ℕ
+finish previous =
+  cond (eqb previous 1 || eqb previous 2) 11
+  (cond (eqb previous 3 || eqb previous 6) 9 (cond (eqb previous 7) 12 0))
+
+abbrev pub Output : Type 0
+Output = List ℕ × ℕ
+
+abbrev pub walk : ℕ → List ℕ → List ℕ → Output
+walk previous prefix [] = (prefix, finish previous)
+walk previous prefix (b ∷ rest) =
+  let role = next previous b in
+  cond (ltb role 8) (walk role (prefix ++ [ role ]) rest) (prefix, role)

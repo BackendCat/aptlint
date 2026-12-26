@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use [], ◌≡◌
+from Rattle.stanza.crate.given use boundaries-given
+from Rattle.stanza.specs use walk
+
+abbrev pub boundaries {𝓁} : boundaries-given {𝓁, _}
+boundaries = record {
+  loop-b = λ now. walk now.previous now.roles now.b-iterator ≡ walk 0 [] now.bytes.now;
+}
