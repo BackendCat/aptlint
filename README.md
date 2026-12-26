@@ -107,6 +107,9 @@ For indexes alone, replace the last step with the following one. Look in the job
           path: stage
 ```
 
+If a suite is a link, use the 0.3.1 download above. For indexes alone, omit
+`--staged --contents`. The Action can miss a suite behind an inaccessible link.
+
 The Action runs aptlint 0.2.1. It checks the indexes even if the packages are elsewhere.
 It can report success with missing or wrong packages. If your workflow still uses 0.1.1,
 update the revision after `@`. That version can exhaust memory on a small compressed file.
