@@ -15,7 +15,7 @@ For each message: what the fault does to the users of a repository, and what to 
 | A line of only blanks | python-debian ends the package there, and APT doesn't. So one of them has a package without its last fields. | In a description, write a space and a dot for an empty line. |
 | An indented line with no field above it | At the beginning of the file it is ignored. Later, `apt-get update` fails for the whole repository. | Delete it, or give it a field. |
 | A field twice in a record | APT and Python take the last one, two readers in Rust the first. dpkg refuses. | Keep one. |
-| A carriage return or another control byte | dpkg warns, and readers split the record in different places. | Save the file with Unix line ends. |
+| A control byte | dpkg can warn on CRLF and accept NUL without warning. | Use Unix line ends. |
 | A letter that isn't UTF-8 | Programs in Python that use APT stop with `UnicodeDecodeError`, where they read this field. | Convert the text, as with `iconv -f latin1 -t utf8`. |
 | No `Package` | `apt-get update` fails for the whole repository. | |
 | No `Version` | The package can't be found. | |
