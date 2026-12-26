@@ -1,11 +1,9 @@
 --- a/src/main.rt
 +++ b/src/main.rt
-@@ -86,7 +86,7 @@
-         tell("An index is copied from the control files in the .deb files. Repair or remove the package, then make the index again.\n");
-         exit(1);
-     }
--    if totals.packages == 0 {
-+    if totals.indexes == 0 {
-         tell("aptlint: there is no package in what was checked. Did the program that makes the index fail?\n");
-         tell("If this one has to be empty, check the whole repository in one call.\n");
-         exit(1);
+@@ -99,5 +99,5 @@
+     for index in &found { check(index, &mut totals, root.as_ref()); }
+
+-    let (status, last) = aptlint::conclusion(totals.packages, totals.problems, totals.unread, staged);
++    let (status, last) = aptlint::conclusion(totals.indexes, totals.problems, totals.unread, staged);
+     if status == 2 {
+         tell(&format!("aptlint: {}{}", counted(totals.unread, "path"), last));

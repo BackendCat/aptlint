@@ -98,24 +98,18 @@ fn main() {
     }
     for index in &found { check(index, &mut totals, root.as_ref()); }
 
-    if totals.unread > 0 {
-        tell(&format!("aptlint: {} could not be checked. Do not publish this.\n", counted(totals.unread, "path")));
-        exit(2);
-    }
-    if totals.problems > 0 {
-        tell(&format!("aptlint: {}. Do not publish this.\n", counted(totals.problems, "problem")));
-        if staged {
-            tell("Check the staging folder and the packages, then make the indexes again.\n");
-            exit(1);
+    let (status, last) = aptlint::conclusion(totals.packages, totals.problems, totals.unread, staged);
+    if status == 2 {
+        tell(&format!("aptlint: {}{}", counted(totals.unread, "path"), last));
+    } else if status == 1 {
+        if totals.problems > 0 {
+            tell(&format!("aptlint: {}. Do not publish this.\n", counted(totals.problems, "problem")));
+        } else {
+            tell("aptlint: there is no package in what was checked. Did the program that makes the index fail?\n");
         }
-        tell("An index is copied from the control files in the .deb files. Repair or remove the package, then make the index again.\n");
-        exit(1);
+        tell(last);
     }
-    if totals.packages == 0 {
-        tell("aptlint: there is no package in what was checked. Did the program that makes the index fail?\n");
-        tell("If this one has to be empty, check the whole repository in one call.\n");
-        exit(1);
-    }
+    if status != 0 { exit(status as i32); }
 }
 
 // A script goes by the status, which has to stay the same if an output is full or closed.
