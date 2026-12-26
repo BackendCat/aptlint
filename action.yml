@@ -16,10 +16,10 @@ runs:
         [[ $(uname -sm) == 'Linux x86_64' ]] || fail 'Use an x86-64 Linux runner.'
         work=$(mktemp -d "$RUNNER_TEMP/aptlint.XXXXXXXX")
         trap 'rm -rf -- "$work"' EXIT
-        archive=aptlint-0.1.1-linux-x86_64.tar.gz
-        digest=1b477c53ad5792271e7fc8f357afe7e5715d65a30d94677d30f97aba161d6fb5
+        archive=aptlint-0.2.1-linux-x86_64.tar.gz
+        digest=b932354fc28d91d00c62d896760aebe976d9890aed9672d105be3f3d60c10221
         curl -qfsSL --proto '=https' --retry 2 --max-time 90 -o "$work/archive" \
-          "https://github.com/BackendCat/aptlint/releases/download/v0.1.1/$archive" || fail 'Release download failed.'
+          "https://github.com/BackendCat/aptlint/releases/download/v0.2.1/$archive" || fail 'Release download failed.'
         echo "$digest  archive" | (cd "$work" && sha256sum --check --status) || fail 'Wrong release SHA-256.'
         tar -xzf "$work/archive" -C "$work" --strip-components=1 || fail 'Cannot unpack the release.'
         [[ -n $INDEX ]] || fail 'Set path to a staging folder or index.'
