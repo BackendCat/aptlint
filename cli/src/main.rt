@@ -73,6 +73,10 @@ fn main() {
             say(&format!("aptlint {}\n", VERSION));
             exit(0);
         }
+        if word == b"--contents" {
+            tell("aptlint: put --contents after --staged. Use aptlint --staged --contents ROOT.\n");
+            exit(2);
+        }
         if word.is_empty() || (word[0] == b'-' && word != b"-") {
             tell(&format!("aptlint: there is no option {}. For a file of this name, write ./ in front of it.\n", shown(word)));
             exit(2);

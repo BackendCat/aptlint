@@ -53,6 +53,12 @@ class Contents:
                     self.put("stage/pool/s/sample.deb", data)
             index.unlink()
 
+    def test_contents_same_version_twice(self):
+        self.put("stage/a", b"a")
+        self.put("stage/b", b"b")
+        self.put("stage/Packages", record(b"a", "a") + record(b"b", "b").replace(b"Version: 1", b"Version: 1-0"))
+        self.assertIn("this version stands in line 1 already", self.verify_contents(1))
+
     def test_contents_one_path_each_record(self):
         self.put("stage/file.deb", b"one")
         first = record(b"one", algorithms=("SHA256",))
@@ -131,7 +137,9 @@ class Contents:
         self.put("stage/Packages", record(b"one"))
         self.expect(0, "stage")
         self.verify_contents(1)
-        self.expect(2, "--contents", "stage")
+        for args in [("--contents", "stage"), ("--contents", "--staged", "stage")]:
+            with self.subTest(args=args):
+                self.assertIn("aptlint --staged --contents ROOT", self.expect(2, *args))
         for args in [[], ["-"], ["--version"], ["--help"], ["stage/Packages"], ["stage", "stage"]]:
             self.expect(2, "--staged", "--contents", *args)
         self.put("stage/Packages", b"")

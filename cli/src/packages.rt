@@ -103,10 +103,9 @@ pub fn check(bytes: &[u8], root: Option<&PathBuf>, contents: bool) -> (usize, Pr
             }
         }
 
-        let mut key = Vec::with_capacity(record.package.len() + record.version.len() + record.architecture.len() + 2);
+        let mut key = Vec::with_capacity(record.package.len() + record.version.len() + record.architecture.len() + 4);
         key.extend_from_slice(record.package);
-        key.push(0);
-        key.extend_from_slice(record.version);
+        version_key(&mut key, record.version);
         key.push(0);
         key.extend_from_slice(record.architecture);
         if let Some(earlier) = seen.insert(key, start) {
@@ -306,12 +305,40 @@ fn digest(value: &[u8], digits: usize, name: &str) -> Option<String> {
     Some(format!("{} has to be {} digits from 0 to 9 and a to f. APT refuses it otherwise", name, digits))
 }
 
+/// Debian compares epoch, upstream version and revision separately. A missing epoch or revision means zero.
+fn version_key(key: &mut Vec<u8>, version: &[u8]) {
+    let (epoch, rest) = match version.iter().position(|&b| b == b':') {
+        Some(i) => (&version[..i], &version[i + 1..]),
+        None => (&version[..0], version),
+    };
+    let (upstream, revision) = match rest.iter().rposition(|&b| b == b'-') {
+        Some(i) => (&rest[..i], &rest[i + 1..]),
+        None => (rest, &rest[..0]),
+    };
+    for part in [epoch, upstream, revision] {
+        key.push(0);
+        let mut i = 0;
+        while i < part.len() {
+            // Leading zeros do not count. A run of zeros can disappear only at the end:
+            // 1.0a equals 1.00a, but differs from 1.a.
+            if part[i] == b'0' && (i == 0 || !part[i - 1].is_ascii_digit()) {
+                while i < part.len() && part[i] == b'0' { i += 1; }
+                if i == part.len() { break; }
+                if !part[i].is_ascii_digit() { key.push(b'0'); }
+            }
+            key.push(part[i]);
+            i += 1;
+        }
+    }
+}
+
 /// The name of a field in which two records differ. Their order, the case of names and blanks around values don't count.
 fn difference(bytes: &[u8], roles: &[u8], one: usize, other: usize) -> Option<String> {
     let mut left = fields(bytes, roles, one);
     for (name, value) in fields(bytes, roles, other) {
         match left.remove(&name) {
-            Some(before) if before == value => {}
+            // The keys already agree on the version, whatever its spelling.
+            Some(before) if before == value || &name[..] == b"version" => {}
             _ => return Some(crate::text::shown(&name)),
         }
     }

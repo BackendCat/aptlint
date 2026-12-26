@@ -102,7 +102,7 @@ jobs:
 For indexes alone, replace the last step with the following one. Look in the job summary for the broken line.
 
 ```yaml
-      - uses: BackendCat/aptlint@67d1a8effe2ebd4470d03a1e56a51ac1180f3bf3
+      - uses: BackendCat/aptlint@6edb6b209ffa93653282e21ff19f6b043e67718c
         with:
           path: stage
 ```
@@ -205,7 +205,7 @@ Keep using `aptlint dists` for an index copy or a pool hosted elsewhere.
 - broken lines, comments, a repeated field, Windows line ends, text that isn't UTF-8;
 - a package missing `Version`, `Architecture`, `Filename` or `Size`, missing both `SHA256` and `SHA512`, or with a malformed digest;
 - a `Depends` or another list of packages that APT can't read, which stops `apt-get update` for everybody;
-- one version of a package twice, with different contents;
+- one version of a package twice, with different contents, even if written as `1` and `1-0`;
 - a `Packages.gz` or `Packages.xz` that holds something else than `Packages`;
 - a repository in which no package is left, as when `dpkg-scanpackages` stopped and the script went on.
 

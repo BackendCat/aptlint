@@ -135,6 +135,23 @@ An index is copied from the control files in the .deb files. Repair or remove th
         for pair in [BASE + before_depends(b"Multi-Arch: foreign"), before_depends(b"Multi-Arch: foreign") + BASE]:
             self.assertIn("another multi-arch", self.check(pair, 1))
 
+    def test_debian_versions(self):
+        # Each pair was checked with dpkg --compare-versions LEFT eq RIGHT.
+        equal = [(b"1", b"1-0"), (b"1", b"0:01-000"), (b"2:01.001-09", b"02:1.1-9"),
+                 (b"1~rc0", b"1~rc"), (b"1.0a", b"1.00a"), (b"1.2-3-0", b"1.2-03-00")]
+        different = [(b"1", b"1.0"), (b"1", b"1:1"), (b"1", b"1-1"),
+                     (b"1.0a", b"1.a"), (b"1.2-3-0", b"1.2-3")]
+        for left, right in equal + different:
+            with self.subTest(left=left, right=right):
+                first = BASE.replace(b"1.0", left)
+                second = BASE.replace(b"1.0", right)
+                self.check(first + second)
+                changed = first + second.replace(b"needed", b"else")
+                if (left, right) in equal:
+                    self.assertIn("another depends", self.check(changed, 1))
+                else:
+                    self.check(changed)
+
     def test_long_run_of_conflicts(self):
         message = self.check((BASE + BASE.replace(b"needed", b"else")) * 50, 1)
         self.assertEqual(message.count("stands in line"), 20)

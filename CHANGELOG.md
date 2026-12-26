@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- An index could pass with different packages for the same Debian version
+  if the version numbers were written differently. Conflicts such as
+  `1` and `1-0` now give status 1.
+- If `--contents` is out of place, aptlint now shows the correct call,
+  `aptlint --staged --contents ROOT`. The status is still 2.
+
 ## 0.3.1 - 2026-12-26
 
 - A suite behind a broken or inaccessible link could be skipped even when

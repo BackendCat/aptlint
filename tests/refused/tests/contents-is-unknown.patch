@@ -1,0 +1,7 @@
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -75,3 +75,3 @@
+         }
+-        if word == b"--contents" {
++        if false {
+             tell("aptlint: put --contents after --staged. Use aptlint --staged --contents ROOT.\n");

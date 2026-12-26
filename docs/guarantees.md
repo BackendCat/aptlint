@@ -39,7 +39,7 @@ Restore the intended package or rebuild the indexes. Regenerate all checksums to
 | What APT needs to offer and fetch a package is there: `Package`, `Version`, `Architecture`, `Filename`, `Size`, and `SHA256` or `SHA512`. | tests | `test_needed_fields`, `test_values`, [tests/apt.py](../tests/apt.py) |
 | APT can read the names of other packages and loses none, in the nine fields where it looks for them. | tests, and `tests/apt.py` | `test_relations` |
 | A repository in which APT finds nothing wrong is taken, also with the habits of large publishers that Policy doesn't allow. | tests, and 62 public indexes tried by hand on 2026-12-26 | `test_good_records`, `test_what_working_repositories_do` |
-| One version of a package doesn't stand in an index twice with different fields. | tests | `test_same_version_twice` |
+| One version of a package doesn't stand in an index twice with different fields. | tests | `test_same_version_twice`, `test_debian_versions`, [tests/contents.py](../tests/contents.py), `test_contents_same_version_twice` |
 | With `--staged --contents`, each package matches every SHA256 and SHA512 in its record. At least one is required. | tests | [tests/contents.py](../tests/contents.py), `test_contents_same_size`, `test_contents_algorithms_and_layouts`, `test_contents_evidence`, `test_contents_one_path_each_record` |
 | With `--contents`, an unreadable package gives 1. An unreadable index or an unsupported `Packages.bz2`, `.lz4`, `.lzma` or `.zst` gives 2 even beside a readable copy. | tests | [tests/contents.py](../tests/contents.py), `test_contents_cannot_open`, `test_contents_siblings`, `test_contents_unreadable_sibling` |
 | The script in the README signs nothing after a refusal. | tests | [tests/readme.py](../tests/readme.py) |
