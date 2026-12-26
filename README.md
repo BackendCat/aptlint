@@ -38,8 +38,8 @@ Check the staging folder and the packages, then make the indexes again.
 
 **Without the check your users find it.** `apt-get update` says nothing. APT takes that line and `Depends` for the name of one field, so it doesn't know what the package needs. The installation stops halfway, with `dependency problems - leaving unconfigured`, or with `field name 'It' must be followed by colon` if the `.deb` has the same fault. [Debian bug 1149125](https://bugs.debian.org/1149125) is about such a repository.
 
-Put the check after the last change to the packages and before the signature.
-Here the staging folder holds both the indexes and the packages.
+Start with a staging folder containing `pool`, a configured gpg-agent and a default signing key.
+Check after the last change and before signing.
 
 <!-- publish -->
 ```bash
