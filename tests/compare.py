@@ -1,4 +1,4 @@
-"""Run inside Debian with python3-apt, python3-debian, dpkg and lintian."""
+"""Compares readers. Run it in Debian with python3-apt, python3-debian, dpkg and lintian, and PERL5LIB=/usr/share/lintian/lib."""
 import io
 import os
 import subprocess

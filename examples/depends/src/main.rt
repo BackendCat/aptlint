@@ -1,0 +1,42 @@
+//! Prints what each package of an index needs: depends < Packages
+
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+use std::io::Read;
+
+/// Each package with its `Depends`, in the order of the index.
+fn needs(index: &[u8]) -> Result<Vec<(String, String)>, String> {
+    let roles = match aptlint::read(index) {
+        Ok(roles) => roles,
+        Err(refusal) => return Err(format!("line {} is broken", aptlint::line(index, refusal.at))),
+    };
+    let mut found = Vec::new();
+    let mut package = String::new();
+    let mut at = 0;
+    while at < index.len() {
+        let Some(field) = aptlint::field(&roles[at..]) else {
+            // An empty line, and behind it the next package.
+            at += 1;
+            continue;
+        };
+        let name = &index[at..at + field.name];
+        let value = index[at + field.name + 1..at + field.whole].trim_ascii();
+        if name.eq_ignore_ascii_case(b"Package") {
+            package = String::from_utf8_lossy(value).to_string();
+        } else if name.eq_ignore_ascii_case(b"Depends") {
+            found.push((package.clone(), String::from_utf8_lossy(value).to_string()));
+        }
+        at += field.whole;
+    }
+    Ok(found)
+}
+
+fn main() {
+    let mut index = Vec::new();
+    std::io::stdin().read_to_end(&mut index).unwrap();
+    match needs(&index) {
+        Ok(found) => for (package, depends) in found { println!("{} needs {}", package, depends); },
+        Err(message) => println!("{}", message),
+    }
+}

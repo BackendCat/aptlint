@@ -1,7 +1,7 @@
 --- a/src/main.rt
 +++ b/src/main.rt
 @@ -86,7 +86,7 @@
-         tell("An index is copied from the control files in the .deb files. Repair the package, then make the index again.\n");
+         tell("An index is copied from the control files in the .deb files. Repair or remove the package, then make the index again.\n");
          exit(1);
      }
 -    if totals.packages == 0 {

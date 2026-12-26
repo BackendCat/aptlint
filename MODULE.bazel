@@ -1,4 +1,12 @@
-module(name = "aptlint")
+"""Checks the Packages indexes of an apt repository before they are signed, in Rattle."""
+
+module(
+    name = "aptlint",
+    version = "0.1.0",
+)
 
 bazel_dep(name = "rattle")
-local_path_override(module_name = "rattle", path = ".cache/rattle")
+local_path_override(
+    module_name = "rattle",
+    path = ".cache/upstream/rattle",  # .bazelrc has this path too.
+)

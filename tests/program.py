@@ -16,7 +16,7 @@ import unittest
 from cases import BASE, before_depends, cases
 
 ROOT = Path(__file__).resolve().parents[1]
-PROGRAM = os.environ.get("APTLINT", str(ROOT / "bazel-bin/cli/cli"))
+PROGRAM = os.path.abspath(os.environ.get("APTLINT", ROOT / "bazel-bin/cli/cli"))
 SEED = int(os.environ.get("APTLINT_SEED", "1"))
 FORMS = [("", bytes), (".gz", gzip.compress), (".xz", lzma.compress)]
 
@@ -84,7 +84,7 @@ Packages:6: package example: this line has no `Name:`, so APT can lose the field
 it, put a space in front of it
     unindented text
 aptlint: 1 problem. Do not publish this.
-An index is copied from the control files in the .deb files. Repair the package, then make the index again.
+An index is copied from the control files in the .deb files. Repair or remove the package, then make the index again.
 """)
 
     def test_needed_fields(self):
@@ -312,19 +312,20 @@ An index is copied from the control files in the .deb files. Repair the package,
     def test_damaged_archives(self):
         """Cut or changed anywhere, an archive is refused, or still unpacks to the same."""
         chance = random.Random(SEED)
-        content = b"".join(BASE.replace(b"1.0", b"%d" % i) for i in range(40))
-        self.put("Packages", content)
-        for suffix, pack in FORMS[1:]:
-            whole = pack(content)
-            for _ in range(400):
-                broken = bytearray(whole)
-                if chance.random() < 0.3:
-                    del broken[chance.randrange(len(broken)):]
-                else:
-                    broken[chance.randrange(len(broken))] ^= 1 << chance.randrange(8)
-                self.put("Packages" + suffix, bytes(broken))
-                run = self.run_on("Packages", "Packages" + suffix)
-                self.assertTrue(run.returncode == 2 or run.returncode == 0 and b"the same in" in run.stdout, (run, broken))
+        # Random bytes don't get smaller, so xz stores them as they are, and only its check value shows a change.
+        for content in [b"".join(BASE.replace(b"1.0", b"%d" % i) for i in range(40)), chance.randbytes(3000)]:
+            self.put("Packages", content)
+            for suffix, pack in FORMS[1:]:
+                whole = pack(content)
+                for _ in range(300):
+                    broken = bytearray(whole)
+                    if chance.random() < 0.3:
+                        del broken[chance.randrange(len(broken)):]
+                    else:
+                        broken[chance.randrange(len(broken))] ^= 1 << chance.randrange(8)
+                    self.put("Packages" + suffix, bytes(broken))
+                    run = self.run_on("Packages", "Packages" + suffix)
+                    self.assertTrue(run.returncode == 2 or b"the same in" in run.stdout, (run, broken))
 
 
 if __name__ == "__main__":

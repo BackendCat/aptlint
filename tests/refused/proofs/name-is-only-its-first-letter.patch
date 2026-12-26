@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -160,7 +160,7 @@
+             i += 1;
+             continue;
+         }
+-        if role == 1 || role == 2 {
++        if role == 1 {
+             key.push(lower(b));
+             i += 1;
+             continue;

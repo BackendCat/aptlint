@@ -2,8 +2,8 @@
 
 Each case is a small repository with one real .deb, read by apt-get in a container of Debian without a network:
   APTLINT=path/to/aptlint python3 -B tests/apt.py [IMAGE]          prints a table
-The package needs `needed`, which is not there. So "refuses to install" is the right answer, and "installs" means that the
-dependency was lost.
+It fails if APT goes wrong with one that aptlint takes. The package needs `needed`, which is not there. So
+to ask for it is the right answer, and to go on without it means that the dependency was lost.
 """
 import gzip
 import hashlib
@@ -84,11 +84,17 @@ def main():
         run = subprocess.run(["docker", "run", "--rm", "--network=none", "--volume", f"{folder}:/repo:ro", image, "bash", "-c", RUN],
                              stdout=subprocess.PIPE, text=True, errors="replace", timeout=600, check=True)
     print("| Change | aptlint | apt-get update | install | download | What APT says |\n|---|---|---|---|---|---|")
+    wrong = []
     for line in run.stdout.splitlines():
         title, update, install, needed, download, words = line.split("\t")
-        installs = "**installs without `needed`**" if install == "0" else "asks for `needed`" if needed != "0" else "fails"
+        asks = install != "0" and needed != "0"
+        installs = "asks for `needed`" if asks else "fails" if install != "0" else "**goes on without `needed`**"
         print(f"| {title} | {'refuses' if verdicts[title] else 'takes'} | {'ok' if update == '0' else 'fails'} | {installs} "
               f"| {'ok' if download == '0' else 'fails'} | {words} |")
+        if not verdicts[title] and title != "empty Depends" and not (asks and update == download == "0"):
+            wrong.append(title)
+    if wrong or len(verdicts) != len(run.stdout.splitlines()):
+        sys.exit(f"aptlint takes what APT can't read: {wrong}")
 
 
 if __name__ == "__main__":

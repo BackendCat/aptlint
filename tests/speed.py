@@ -1,4 +1,8 @@
-"""Time a complete read of a warm regular file. Run in a scratch directory."""
+"""Times a program on an index of 47 MB with 75,000 made-up packages. Run it in a scratch directory.
+
+  python3 -B speed.py PROGRAM -           the whole program
+  python3 -B speed.py bazel-bin/tests/reader/reader       the library alone, by its own clock too
+"""
 from pathlib import Path
 import resource
 import statistics
@@ -46,7 +50,7 @@ def measure(path, command):
             if trial:
                 times.append(time.monotonic() - start)
                 cpu.append(used() - before)
-                if result.stdout:
+                if result.stdout.strip().isdigit():
                     internal.append(int(result.stdout) / 1e9)
 
     size = path.stat().st_size

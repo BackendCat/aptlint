@@ -1,0 +1,92 @@
+# The faults, and what each one does
+
+For each message: what the fault does to the users of a repository, and what to repair. Then who else finds it.
+
+## What aptlint refuses
+
+"APT" is what `apt-get` did with a repository that has just this fault, in containers of Debian 12 and 13 and Ubuntu 24.04 and
+26.04 (APT 2.6, 3.0, 2.8 and 3.2), as of 2026-12-26. `apt-get update` says nothing about it unless the table says so.
+[tests/apt.py](../tests/apt.py) repeats it.
+
+| Fault | What it does | Repair |
+|---|---|---|
+| A line without `Name:` | APT takes it for the beginning of the next field's name and **loses that field**. If this is `Depends`, a package comes without what it needs. | If the line goes on with the text above it, put a space in front. |
+| A line that begins with `#`, `-` or `:` | With `#`, the same. dpkg refuses all three. | Delete it, or put a space in front. |
+| A line of only blanks | python-debian ends the package there, and APT doesn't. So one of them has a package without its last fields. | In a description, write a space and a dot for an empty line. |
+| An indented line with no field above it | At the beginning of the file it is ignored. Later, `apt-get update` fails for the whole repository. | Delete it, or give it a field. |
+| A field twice in a record | APT and Python take the last one, two readers in Rust the first. dpkg refuses. | Keep one. |
+| A carriage return or another control byte | dpkg warns, and readers split the record in different places. | Save the file with Unix line ends. |
+| A letter that isn't UTF-8 | Programs in Python that use APT stop with `UnicodeDecodeError`, where they read this field. | Convert the text, as with `iconv -f latin1 -t utf8`. |
+| No `Package` | `apt-get update` fails for the whole repository. | |
+| No `Version` | The package can't be found. | |
+| No `Architecture` | dpkg warns. APT takes the package for one of this computer. | |
+| No `Filename`, no `Size`, or a `Size` that isn't a number | It can't be fetched: `Can't find a source`, `Repository is broken`, `Hash Sum mismatch`. | |
+| Neither `SHA256` nor `SHA512` | It can't be fetched: `Insufficient information available to perform this download securely`. `MD5sum` isn't enough. | Make the index with a newer tool. |
+| A digest with capital letters or another length | It can't be fetched: `Hash Sum mismatch`, even if a second digest is right. | |
+| A `Description-md5` of another length | In Debian 12, `apt-get update` fails for everybody: `The package cache file is corrupted`. | Delete it, or make it right. |
+| One version twice, with other contents | APT installs either one, and can install it again and again. | Give the new one a new version. |
+| `Packages.gz` or `Packages.xz` that isn't `Packages` | APT prefers the compressed one, so users stay with the old index. `gzip -k` without `-f` keeps an old file. | Compress again. |
+| No package in any index | Every package is gone from the repository. `dpkg-scanpackages` writes an empty file if it stops at one bad `.deb`. | Look at what the tool said. |
+
+## What it leaves alone
+
+These are against Policy or the description of the format, but APT reads them, and repositories that people use have them:
+
+- a field without a value (HashiCorp, Grafana, GitHub CLI and Caddy, as of 2026-12-26). So an empty `Depends:` is not found either;
+- records that don't begin with `Package` (Charm);
+- the same record twice (Jenkins);
+- an `Installed-Size` that isn't a number.
+
+Two of these were rules of aptlint until it was tried on public repositories. On 2026-12-26 it read one index of each of these 51, with
+275,548 packages together, and refused none: 1Password, Adoptium, AnyDesk, aptly, Brave, Caddy, Charm, Chrome, ClickHouse, cloudflared,
+Debian stable and testing, Docker, Elastic, Element, GitHub CLI, GitLab Runner, git-core (a PPA), Grafana, HashiCorp, InfluxData,
+Jellyfin, Jenkins, KDE neon, Kubernetes, libcontainers (openSUSE), LLVM, MariaDB, MongoDB, Mozilla, nginx, NodeSource, NVIDIA CUDA,
+Opera, PostgreSQL, Proxmox, Raspbian, Rspamd, Signal, Slack, Spotify, Sublime Text, Syncthing, Tailscale, TeamViewer, Tor, Ubuntu for
+arm64, VirtualBox, Visual Studio Code, WineHQ and Zabbix.
+
+## Which tools let a bad package in
+
+A `.deb` with one fault in its control file, given to each tool of Debian 13, by [tests/tools.py](../tests/tools.py). dpkg-deb
+refuses to build most of these, but packages are also made without it.
+
+| Fault in the `.deb` | dpkg-scanpackages 1.22.22 | aptly 1.6.1 | reprepro 5.4.6 | apt-ftparchive 3.0.4 |
+|---|---|---|---|---|
+| A line of the description not indented | stops | stops | **lets it in** | **lets it in** |
+| A comment | repairs it | stops | **lets it in** | **lets it in** |
+| `Depends` twice | stops | takes one | **lets it in** | takes one |
+| A line of only blanks | repairs it | **lets it in** | **lets it in** | **lets it in** |
+| Windows line ends | repairs them | repairs them | repairs them | **lets them in** |
+| A letter in Latin-1 | **lets it in** | **lets it in** | **lets it in** | **lets it in** |
+| No `Version` or no `Architecture` | **lets it in** | stops | stops | **lets it in** |
+
+aptlint refused every index that a fault was let into. A script that copies the output of `dpkg-deb -f` lets in all of them.
+
+## What other readers do
+
+The value of `Depends` that each reader found, in a record that needs `needed`. For dpkg and Lintian, whether they took the file.
+"1/2" is the first of two records that the reader made of one.
+
+| Fault | APT 3.0.4 | python-debian 1.0.1 | dpkg 1.22.22 | Lintian::Deb822 2.122 | deb822-fast 0.2.3 | deb822-lossless 0.5.9 |
+|---|---|---|---|---|---|---|
+| A line without `Name:` | **lost** | needed | refuses | refuses | refuses | refuses |
+| An indented line at the beginning | needed | needed | refuses | refuses | refuses | refuses |
+| An indented line after an empty one | needed, 1/2 | needed | refuses | refuses | refuses | refuses |
+| A line of only a space, or a tab | needed | needed, 2/2 | warns | 2 records | needed | refuses |
+| A comment | **lost** | needed | refuses | takes | needed | needed |
+| `-Bad: x` | needed | needed | refuses | takes | needed | refuses |
+| `: x` | needed | needed | refuses | refuses | refuses | refuses |
+| `Field : x` | needed | needed | takes | refuses | needed | needed |
+| A tab in a name | needed | needed | refuses | refuses | needed | refuses |
+| A letter outside ASCII in a name | needed | needed | takes | takes | needed | refuses |
+| `Depends: other` before it | needed | needed | refuses | refuses | **other** | **other** |
+| `dEpEnDs: other` before it | needed | needed | refuses | takes | **other** | **other** |
+| A zero byte in a value | needed | needed | takes | takes | needed | needed |
+| Windows line ends | needed | needed | warns | takes | refuses | needed, 6/9 |
+| A byte that isn't UTF-8 | needed | needed | takes | takes | takes no bytes | takes no bytes |
+| `Version` on a second line | needed | needed | refuses | takes | needed | needed |
+| No `Architecture` | needed | needed | warns | takes | needed | needed |
+| `Size: -1`, or 63 digits of SHA-256 | needed | needed | takes | takes | needed | needed |
+
+These readers have other tasks than a check before publishing, and several of them read on by intention. The records are in
+[tests/cases.py](../tests/cases.py), the calls in [tests/compare.py](../tests/compare.py) and [tests/compare.rs](../tests/compare.rs).
+APT was called by `apt_pkg.TagFile`, python-debian by `Deb822.iter_paragraphs` without APT, dpkg by `--update-avail`.

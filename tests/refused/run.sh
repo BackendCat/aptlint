@@ -36,11 +36,12 @@ for patch in "$@"; do
   patch --quiet -d "$work" -p1 < "$patch"
   if [ "$kind" = proofs ]; then
     if builds proofs; then echo "accepted: $patch" >&2; failed=1; continue; fi
-    grep -qE "doesn't prove|^error" "$log" || { cat "$log" >&2; echo "$patch: failed, but not at a proof" >&2; failed=1; }
+    grep -q "doesn't prove" "$log" || { cat "$log" >&2; echo "$patch: refused, but not by a proof" >&2; failed=1; }
   else
     builds tests || { cat "$log" >&2; echo "$patch doesn't build" >&2; failed=1; continue; }
     if passes; then echo "not found by any test: $patch" >&2; failed=1; continue; fi
   fi
-  echo "found: $(basename "$patch" .patch): $(grep -m1 -E "doesn't prove|^(FAIL|ERROR):|^error" "$log" | cut -c1-110)"
+  if [ "$kind" = proofs ]; then why="doesn't prove"; else why="^(FAIL|ERROR): "; fi
+  echo "found: $(basename "$patch" .patch): $(grep -m1 -E "$why" "$log" | cut -c1-110)"
 done
 exit $failed

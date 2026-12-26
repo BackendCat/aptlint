@@ -1,11 +1,11 @@
 --- a/src/lib.rt
 +++ b/src/lib.rt
-@@ -219,7 +219,7 @@
-     ensures stop { (r : _) → result ≡ Err r → specs.Stops bytes.now r.at (specs.code r.fault) }
- {
-     let (roles, at, code) = scan(bytes);
--    if code == 0 { Ok(roles) } else { Err(Refusal { at, fault: fault(code) }) }
-+    if code == 0 || code == 10 { Ok(roles) } else { Err(Refusal { at, fault: fault(code) }) }
- }
+@@ -183,7 +183,7 @@
+     let (roles, reason) = boundaries(bytes);
+     let (at, code) = match duplicate(bytes, &roles) {
+         Some(i) => (i, 12),
+-        None => (roles.len(), reason),
++        None => (roles.len(), if reason == 10 { 0 } else { reason }),
+     };
  
- /// The number of the line that holds byte `at`, from 1. After the end it is that of the last line.
+     if let Err(error) = str::from_utf8(bytes) {

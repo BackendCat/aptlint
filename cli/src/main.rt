@@ -83,7 +83,7 @@ fn main() {
     }
     if totals.problems > 0 {
         tell(&format!("aptlint: {}. Do not publish this.\n", counted(totals.problems, "problem")));
-        tell("An index is copied from the control files in the .deb files. Repair the package, then make the index again.\n");
+        tell("An index is copied from the control files in the .deb files. Repair or remove the package, then make the index again.\n");
         exit(1);
     }
     if totals.packages == 0 {

@@ -1,0 +1,93 @@
+# The library
+
+`read` takes an index as bytes. It gives one number for each byte, its role, or says where the file is broken. `field` finds the
+fields in these numbers. Nothing is copied. [specs/grammar.md](../specs/grammar.md) says what is accepted.
+
+From [examples/depends](../examples/depends/src/main.rt), which prints what each package of an index needs:
+
+<!-- example: examples/depends/src/main.rt 8-33 -->
+```rust
+/// Each package with its `Depends`, in the order of the index.
+fn needs(index: &[u8]) -> Result<Vec<(String, String)>, String> {
+    let roles = match aptlint::read(index) {
+        Ok(roles) => roles,
+        Err(refusal) => return Err(format!("line {} is broken", aptlint::line(index, refusal.at))),
+    };
+    let mut found = Vec::new();
+    let mut package = String::new();
+    let mut at = 0;
+    while at < index.len() {
+        let Some(field) = aptlint::field(&roles[at..]) else {
+            // An empty line, and behind it the next package.
+            at += 1;
+            continue;
+        };
+        let name = &index[at..at + field.name];
+        let value = index[at + field.name + 1..at + field.whole].trim_ascii();
+        if name.eq_ignore_ascii_case(b"Package") {
+            package = String::from_utf8_lossy(value).to_string();
+        } else if name.eq_ignore_ascii_case(b"Depends") {
+            found.push((package.clone(), String::from_utf8_lossy(value).to_string()));
+        }
+        at += field.whole;
+    }
+    Ok(found)
+}
+```
+
+| Role | The byte is |
+|---|---|
+| 0 | an empty line |
+| 1, 2 | the first byte of a name, and any other of it |
+| 3 | the colon, or a blank between it and the value |
+| 4 | in the value, with the blanks inside it and behind it |
+| 5 | the line feed at the end of a line that isn't empty |
+| 6 | a blank that a continued line begins with |
+
+- **`read(bytes)`** gives `Err(Refusal { at, fault })` for a file outside the grammar. `at` is the byte where the fault shows. For a
+  field that stands twice this is the colon of the second one. The first fault counts.
+- **`line(bytes, at)`** is the number of the line that has this byte, from 1.
+- **`field(roles)`** gives the lengths of the name and of the whole field that begins where the slice does, or `None`. Give it
+  roles from `read`, and only from the same bytes.
+- **The value** is `bytes[at + name + 1..at + whole]`. It has the blanks behind the colon, the line feeds and the indentation as they
+  are in the file.
+
+`read` needs one byte of memory for each byte of the file. The names of a record are kept in a hash table with a fixed seed, so a
+file that is made for it can make `read` slow.
+
+## What is proved
+
+The contracts stand above the functions in [src/lib.rt](../src/lib.rt), and the definitions in [specs/Lib.antt](../specs/Lib.antt).
+
+- `read` gives `Ok(roles)` exactly if `Reading bytes roles` holds (clauses `good` and `taken`). `Reading` has three parts: `Lines`,
+  which goes over the bytes one by one and allows a role only after the role before it, UTF-8, and `repeat_at`, which finds no name
+  twice.
+- There is at most one such list of roles (`unique` in [proofs/Reading.antt](../proofs/Reading.antt)). It has one role for each byte
+  (`coverage`), and each byte that isn't an empty line belongs to a field (`owned`).
+- A refusal names the first fault (clause `stop`, and `first_stop`), where the three parts are compared by their place in the file.
+
+`Lines` is written like the program that checks it, with the same classes of bytes. So a wrong class would be in both. Therefore
+[tests/model.py](../tests/model.py) has the rules once more, in Python and by whole lines, and compares 89,604 small files: each
+role, each line of a refusal and each reason.
+
+## Using it
+
+You need what [CONTRIBUTING.md](../CONTRIBUTING.md#setting-up) lists. Copy `.bazelversion` and `.bazelrc` from here, and add this to your
+`MODULE.bazel`:
+
+```starlark
+bazel_dep(name = "aptlint")
+git_override(
+    module_name = "aptlint",
+    remote = "https://github.com/BackendCat/aptlint.git",
+    tag = "v0.1.0",
+)
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "/path/to/rattle/rattle",  # the rattle/ folder in the checkout
+)
+```
+
+Then put `"@aptlint//:aptlint"` in your `deps`. Before 1.0, a new minor version may change the interface.

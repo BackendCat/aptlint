@@ -39,6 +39,7 @@ def more():
     yield "empty Section", before_depends(b"Section:")
     yield "empty Priority", before_depends(b"Priority: ")
     yield "empty Depends", BASE.replace(b"Depends: needed", b"Depends:")
+    yield "missing Package", BASE + BASE.replace(b"Package: example\n", b"")
     yield "missing Version", BASE.replace(b"Version: 1.0\n", b"")
     yield "missing Filename", BASE.replace(b"Filename: pool/example.deb\n", b"")
     yield "missing Size", BASE.replace(b"Size: 17\n", b"")
