@@ -78,7 +78,7 @@ jobs:
           path: stage
 ```
 
-This pinned Action checks indexes with 0.1.1. Use the 0.2.0 CLI for the staged file check.
+This pinned Action checks indexes with 0.1.1. Use the 0.2.1 CLI for the staged file check.
 If you already generate indexes, use just the last step. Give it the staging folder
 to compare the plain and compressed copies. Publish only after status 0.
 
@@ -90,10 +90,10 @@ The last line gives it a small index with the same mistake:
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.2.0/aptlint-0.2.0-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c aptlint-0.2.0-linux-x86_64.tar.gz.sha256 &&
-  tar -xf aptlint-0.2.0-linux-x86_64.tar.gz &&
-  cd aptlint-0.2.0-linux-x86_64 &&
+curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.2.1/aptlint-0.2.1-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c aptlint-0.2.1-linux-x86_64.tar.gz.sha256 &&
+  tar -xf aptlint-0.2.1-linux-x86_64.tar.gz &&
+  cd aptlint-0.2.1-linux-x86_64 &&
   ./aptlint - < examples/Packages
 ```
 
@@ -108,7 +108,7 @@ An index is copied from the control files...
 
 On Debian or Ubuntu, `./aptlint /var/lib/apt/lists/*_Packages` checks the indexes that APT has already fetched. `sudo install aptlint /usr/local/bin/` puts it on your path.
 
-Whether GitHub built the archive from this repository: `gh attestation verify aptlint-0.2.0-linux-x86_64.tar.gz --repo BackendCat/aptlint`, in the folder where you began.
+Whether GitHub built the archive from this repository: `gh attestation verify aptlint-0.2.1-linux-x86_64.tar.gz --repo BackendCat/aptlint`, in the folder where you began.
 
 ## Use
 
