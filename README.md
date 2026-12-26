@@ -204,7 +204,7 @@ Keep using `aptlint dists` for an index copy or a pool hosted elsewhere.
 
 - broken lines, comments, a repeated field, Windows line ends, text that isn't UTF-8;
 - missing `Version`, `Architecture`, `Filename`, `Size` or both strong digests, and malformed nonempty digests;
-- a `Depends` or another list of packages that APT can't read, which stops `apt-get update` for everybody;
+- syntax errors in dependency lists that can stop `apt-get update`;
 - one version of a package twice, with different contents, even if written as `1` and `1-0`;
 - a `Packages.gz` or `Packages.xz` that holds something else than `Packages`;
 - a repository in which no package is left, as when `dpkg-scanpackages` stopped and the script went on.
