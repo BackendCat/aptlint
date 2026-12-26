@@ -2,7 +2,7 @@
 
 This caller uses the public aptlint tag `v0.3.1`. This mirror also wants Package first. After a successful parse, field reports byte lengths relative to the supplied slice of roles. Use get on the original bytes so the checked caller need not supply a proof for direct indexing. Keep the parse error and its byte offset if the operator needs a diagnostic.
 
-Start in an empty directory on x86-64 Linux with AVX2. Use Bash, Git, GCC, Python 3, curl,
+Start in an empty directory on x86-64-v3 Linux. Use Bash, Git, GCC, Python 3, curl,
 GNU tar, zstd, sha256sum and Bazelisk installed as `bazel`. The compiler
 archive is the unofficial Rattle build used in CI. The root module supplies
 all overrides, including those needed by dependencies.

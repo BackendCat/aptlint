@@ -6,11 +6,11 @@ A release may have only the proved archive.
 
 | System | File |
 | --- | --- |
-| Linux x86-64 with AVX2 (proved) | `aptlint-0.3.1-linux-x86_64.tar.gz` |
+| x86-64-v3 Linux (proved) | `aptlint-0.3.1-linux-x86_64.tar.gz` |
 | Apple silicon | `aptlint-0.3.1-macos-arm64-unproved.tar.gz` |
 | Intel Mac | `aptlint-0.3.1-macos-x86_64-unproved.tar.gz` |
 | Linux ARM64 | `aptlint-0.3.1-linux-arm64-unproved.tar.gz` |
-| Linux x86-64 without AVX2 | `aptlint-0.3.1-linux-x86_64-old-unproved.tar.gz` |
+| Older x86-64 Linux | `aptlint-0.3.1-linux-x86_64-old-unproved.tar.gz` |
 
 ## Download and check
 

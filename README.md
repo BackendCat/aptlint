@@ -116,7 +116,7 @@ update the revision after `@`. That version can exhaust memory on a small compre
 
 ## Install
 
-The proved build is for x86-64 Linux with AVX2.
+The proved build is for x86-64-v3 Linux.
 [Mac, ARM Linux and older PCs](docs/portable.md) have optional `-unproved` downloads.
 Unproved means this build lacks Rattle's compiler proof.
 Sign in to GitHub CLI. Set `file` as in [Download and check](docs/portable.md#download-and-check), then run
@@ -124,7 +124,7 @@ Sign in to GitHub CLI. Set `file` as in [Download and check](docs/portable.md#do
 
 ### Proved build
 
-You need x86-64 Linux and a processor with AVX2: `grep -c avx2 /proc/cpuinfo` prints more than 0. The program is one file and needs no glibc or other libraries. It was tried on Debian 12 and 13 and Ubuntu 24.04 and 26.04.
+You need x86-64-v3 Linux. The program is one file and needs no glibc or other libraries. It was tried on Debian 12 and 13 and Ubuntu 24.04 and 26.04.
 
 The last line gives it a small index with the same mistake:
 
