@@ -133,6 +133,12 @@ An index is copied from the control files in the .deb files. Repair or remove th
         for pair in [BASE + before_depends(b"Multi-Arch: foreign"), before_depends(b"Multi-Arch: foreign") + BASE]:
             self.assertIn("another multi-arch", self.check(pair, 1))
 
+    def test_long_run_of_conflicts(self):
+        message = self.check((BASE + BASE.replace(b"needed", b"else")) * 50, 1)
+        self.assertEqual(message.count("stands in line"), 20)
+        self.assertIn("and 79 more", message)
+        self.assertIn("99 problems", message)
+
     def test_first_fault(self):
         for content, line in [(before_depends(b"Broken\nOther: \xff"), 6), (before_depends(b"Other: \xff\nBroken"), 6),
                               (before_depends(b"VERSION: 99\nBroken"), 6), (BASE[:-1] + b"NoColon", 10), (BASE[:-1] + b" \t", 10)]:

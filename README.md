@@ -160,6 +160,7 @@ The rest is tested, not proved: missing fields, digests, files and messages. [Ea
 
 ## Limits
 
+- On one Linux builder, Debian trixie main for amd64 (68,829 packages, 57 MB) took 0.21 seconds and 116 MiB as text or 0.69 seconds and 121 MiB as `.xz`.
 - It reads indexes only. It doesn't see that a `.deb` is missing or another one, or that `Release` is old.
 - `Packages.bz2`, `.zst`, `.lzma` and `.lz4` aren't read, and nothing is said about them beside a `Packages`.
 - An empty `Depends:` is taken, and so are names of packages that don't exist.
