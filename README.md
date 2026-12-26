@@ -108,7 +108,7 @@ For indexes alone, replace the last step with the following one. Look in the job
 ```
 
 If a suite is a link, use the 0.3.1 download above. For indexes alone, omit
-`--staged --contents`. The Action can miss a suite behind an inaccessible link.
+`--staged --contents`.
 
 The Action runs aptlint 0.3.1. It checks the indexes even if the packages are elsewhere.
 It can report success with missing or wrong packages. If your workflow still uses 0.1.1,
