@@ -9,13 +9,17 @@ In a proved [Rattle](https://github.com/anthropics/rattle) build, the reader acc
 The proof also checks the final decision. Given the counts, any unread path, any problem or no packages means failure.
 Tests cover the counts and the checks on dependencies.
 
+By default only the indexes are checked. `--staged` also checks package paths and sizes.
+A different file of the same size or an old `Release` file can still pass. Test a download after publishing.
+
 [![proved build](https://github.com/BackendCat/aptlint/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/aptlint/actions/workflows/proved.yml)
 [![Linux and macOS](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-e9a93c)](#install)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ## Example
 
-Check this folder and its subfolders. Line 14 hides `Depends`.
+Run this in the staging folder to check its indexes and subfolders.
+In the index made by the script below, line 14 hides `Depends`. The shorter [Install](#install) example has the same error on line 3.
 Indent `It keeps old versions.` by one space in the package description. `Name:` stands for any field name.
 
 ```sh
@@ -80,7 +84,8 @@ jobs:
           path: stage
 ```
 
-This pinned Action checks indexes with 0.1.1. Use the 0.2.1 CLI for the staged file check.
+This pinned Action checks indexes with 0.1.1. It lacks the 512 MiB decompression limit.
+Use the 0.2.1 CLI for that limit and for the staged file check.
 If you already generate indexes, use just the last step. Give it the staging folder
 to compare the plain and compressed copies. Publish only after status 0.
 
@@ -116,7 +121,8 @@ An index is copied from the control files...
 ```
 <!-- status 1 -->
 
-On Debian or Ubuntu, `./aptlint /var/lib/apt/lists/*_Packages` checks the indexes that APT has already fetched. `sudo install aptlint /usr/local/bin/` puts it on your path.
+On Debian or Ubuntu, `./aptlint /var/lib/apt/lists/*_Packages` checks uncompressed indexes that APT has already fetched.
+If APT stores only `.lz4` copies, the pattern matches nothing. Use a plain, gzip or xz index from the repository instead. `sudo install aptlint /usr/local/bin/` puts it on your path.
 
 Whether GitHub built the archive from this repository: `gh attestation verify aptlint-0.2.1-linux-x86_64.tar.gz --repo BackendCat/aptlint`, in the folder where you began.
 
@@ -160,7 +166,7 @@ Keep using `aptlint dists` for an index copy or a pool hosted elsewhere.
 
 ## What it finds
 
-- broken lines, comments, a field that stands twice, Windows line ends, text that isn't UTF-8;
+- broken lines, comments, a repeated field, Windows line ends, text that isn't UTF-8;
 - a package missing `Version`, `Architecture`, `Filename` or `Size`, missing both `SHA256` and `SHA512`, or with a malformed digest;
 - a `Depends` or another list of packages that APT can't read, which stops `apt-get update` for everybody;
 - one version of a package twice, with different contents;
@@ -189,9 +195,10 @@ The decision from the totals and the final warning text are proved. Tests cover 
 - By default it reads indexes only. Even with `--staged` it checks file metadata only.
   It cannot detect a same-size swap, an old `Release` file, a broken URL or a failed upload.
   Test a download from the published site separately.
-- A `Packages.gz` or `.xz` that unpacks to more than 512 MiB is refused with status 2. A made-up one of 458 KB filled 6 GB of memory.
+- A `Packages.gz` or `.xz` that unpacks to more than 512 MiB is refused with status 2. Earlier versions could use several gigabytes of memory on a small compressed file.
 - `Packages.bz2`, `.zst`, `.lzma` and `.lz4` aren't read, and nothing is said about them beside a `Packages`.
-- An empty `Depends:` is taken, and so are names of packages that don't exist.
+- An empty `Depends:` and names of missing packages can pass. Check [capital letters in package names and unusually long fields](docs/faults.md) separately.
+  A name or version of 65,535 bytes can stop APT 2.8 and 3.0 even if the index passes.
 - An index of 76 MB takes 0.2 seconds and 150 MB of memory on a laptop, and 0.7 seconds as `.xz`.
 
 ## Documentation
