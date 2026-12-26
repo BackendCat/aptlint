@@ -60,7 +60,7 @@ class Index(unittest.TestCase):
             with self.subTest(name=name, value=value):
                 self.check(b"\n".join(name + b": " + value if line.startswith(name + b":") else line
                                       for line in BASE.split(b"\n")), 1)
-        for line in [b"MD5sum: a", b"SHA1: z", b"SHA512: a", b"Installed-Size: -1"]:
+        for line in [b"Description-md5: a", b"MD5sum: a", b"SHA1: z", b"SHA512: a", b"Installed-Size: -1"]:
             self.check(before_depends(line), 1)
 
     def test_identity(self):

@@ -1,5 +1,5 @@
 from RattleGenerated.Prelude use
-    List, [], ℕ, Option, None, Some, refl, length, ◌<◌, ◌≡◌, ◌∷◌, ◌++◌, ◌+◌, inl, inr, ◌↔◌
+    List, [], ℕ, Option, None, Some, refl, length, ◌<◌, ◌≡◌, ◌∷◌, ◌++◌, ◌+◌, inl, inr, Bool, ltb, true, false
 from Rattle.stanza.specs use
     Key, Lines, Reading, Verdict, walk, next, finish, locate, syntax, repeat_at, empty, Output
 from std.List use append_assoc, append-nil
@@ -92,3 +92,30 @@ owned _ [] (_ ∷ _) _ bad = absurd bad
 owned _ (_ ∷ _) [] _ bad = absurd bad
 owned p (b ∷ bs) (r ∷ rs) bound ok =
   (λ sep. grind (ok.0, sep), λ more. grind (ok.0, ok.1, more), owned r bs rs ok.1 ok.2)
+
+-- A failure at the boundary has a legal prefix, then either a forbidden
+-- byte or the end of the file. No transition can be skipped.
+abbrev pub Until : ℕ → Key → Key → ℕ → Type 0
+Until p [] [] code = code ≡ finish p
+Until _ [] (_ ∷ _) _ = ⊥
+Until p (b ∷ _) [] code = (code ≡ next p b) × (7 < code)
+Until p (b ∷ bs) (r ∷ rs) code = (r ≡ next p b) × (r < 8) × Until r bs rs code
+
+abbrev Prefix : ℕ → Key → Key → Type 0
+Prefix p xs acc =
+  (rs : Key) × ((walk p acc xs).0 ≡ acc ++ rs) × Until p xs rs (walk p acc xs).1
+
+pub first_stop : (p : ℕ) (xs acc : Key) → Prefix p xs acc
+first_stop p [] acc = ([], sym (append-nil acc), refl)
+first_stop p (b ∷ bs) acc =
+  let r = next p b in
+  let tail = first_stop r bs (acc ++ [ r ]) in
+  let step : (yes : Bool) → ltb r 8 ≡ yes → Prefix p (b ∷ bs) acc =
+    elim [
+      | true ↦ λ ok.
+          (r ∷ tail.0, grind only (ok, tail.1, append_assoc acc [ r ] tail.0),
+            (refl, grind only ok, grind only (ok, tail.2)))
+      | false ↦ λ bad.
+          ([], grind only (bad, append-nil acc), (grind only bad, grind only bad))
+    ] in
+  step (ltb r 8) refl

@@ -115,6 +115,8 @@ fn examine<'a>(record: &mut Record<'a>, name: &[u8], value: &'a [u8]) -> Option<
         record.digest = true;
     } else if name.eq_ignore_ascii_case(b"SHA1") {
         if !digest(value, 40) { return Some("write 40 lower-case hex digits for SHA1"); }
+    } else if name.eq_ignore_ascii_case(b"Description-md5") {
+        if !digest(value, 32) { return Some("write 32 lower-case hex digits for Description-md5"); }
     } else if name.eq_ignore_ascii_case(b"MD5sum") {
         if !digest(value, 32) { return Some("write 32 lower-case hex digits for MD5sum"); }
     } else {

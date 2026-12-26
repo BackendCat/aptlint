@@ -48,6 +48,8 @@ These claims concern the library. The command also checks record contents.
 requires Package first, Filename, positive decimal Size without leading
 zeroes, and SHA256 or SHA512. Check those digests, SHA1 and MD5sum when
 present for 64, 128, 40 and 32 lower-case hex digits respectively.
+If present, Description-md5 needs 32 lower-case hex digits for the
+[translation lookup](https://wiki.debian.org/DebianRepository/Format#Description-md5).
 [Policy 5.3](https://www.debian.org/doc/debian-policy/ch-controlfields.html#binary-package-control-files-debian-control)
 requires Version and Architecture. Use these with Package as a literal
 identity. These scalar fields must fit on one line. Installed-Size, if
