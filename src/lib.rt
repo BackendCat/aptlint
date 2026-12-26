@@ -87,3 +87,52 @@ pub fn boundaries(bytes: &[u8]) -> (Vec<u8>, u8)
     }
     (roles, finish(previous))
 }
+
+use std::collections::HashSet;
+ghost { from native.List use get_or };
+
+#[total]
+fn lower(b: u8) -> u8
+    ensures { result ≡ specs.lower b }
+{
+    if b >= b'A' && b <= b'Z' { b + 32 } else { b }
+}
+
+fn insert(names: &mut HashSet<Vec<u8>>, key: Vec<u8>) -> bool
+    ensures fresh { result ≡ not (specs.members names.old key) }
+    ensures seen { specs.members names.new ≡ specs.add (specs.members names.old) key }
+{
+    names.insert(key)
+}
+
+fn duplicate(bytes: &[u8], roles: &[u8]) -> Option<usize>
+    ensures { result ≡ specs.repeat_at bytes.now 0 specs.empty [] roles.now }
+{
+    let mut names = HashSet::new();
+    let mut key = Vec::new();
+    let mut i = 0;
+    for &role in roles {
+        if i >= bytes.len() { return Some(i); }
+        let b = bytes[i];
+        prove! { b ≡ get_or bytes.now i 0 };
+        if role == 0 {
+            names = HashSet::new();
+            key = Vec::new();
+            i += 1;
+            continue;
+        }
+        if role == 1 || role == 2 {
+            key.push(lower(b));
+            i += 1;
+            continue;
+        }
+        if role == 3 && b == b':' {
+            if !insert(&mut names, key) { return Some(i); }
+            key = Vec::new();
+            i += 1;
+            continue;
+        }
+        i += 1;
+    }
+    None
+}

@@ -1,5 +1,9 @@
 from RattleGenerated.Prelude use
     Bool, List, [], cond, eqb, false, leb, ltb, refl, true, ℕ, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌
+from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp
+from Rattle.std.specs.Collections.Hashed use Set, has
+from native.List use get_or
+from RattleGenerated.Prelude use Option, Some, None, not, ◌+◌, length
 
 -- A role also says what can come next. Zero starts a fresh stanza.
 -- 0 separator, 1 initial, 2 name, 3 colon or padding, 4 value,
@@ -48,3 +52,37 @@ walk previous prefix [] = (prefix, finish previous)
 walk previous prefix (b ∷ rest) =
   let role = next previous b in
   cond (ltb role 8) (walk role (prefix ++ [ role ]) rest) (prefix, role)
+
+
+abbrev pub Key : Type 0
+Key = List ℕ
+
+abbrev pub Seen : Type 0
+Seen = Key → Bool
+
+abbrev pub same : Key → Key → Bool
+same = list_eq (λ x y. is_eq (nat_cmp x y))
+
+abbrev pub members : Set Key → Seen
+members names key = has names (same key)
+
+abbrev pub empty : Seen
+empty _ = false
+
+abbrev pub add : Seen → Key → Seen
+add seen name other = same other name || seen other
+
+abbrev pub lower : ℕ → ℕ
+lower b = cond (leb 65 b && leb b 90) (b + 32) b
+
+-- Roles delimit the key. A 3 on horizontal padding is not another colon.
+abbrev pub repeat_at : Key → ℕ → Seen → Key → List ℕ → Option ℕ
+repeat_at bytes i seen key [] = None
+repeat_at bytes i seen key (role ∷ rest) =
+  let b = get_or bytes i 0 in
+  cond (leb (length bytes) i) (Some i)
+  (cond (eqb role 0) (repeat_at bytes (i + 1) empty [] rest)
+  (cond (eqb role 1 || eqb role 2) (repeat_at bytes (i + 1) seen (key ++ [ lower b ]) rest)
+  (cond (eqb role 3 && eqb b 58)
+      (cond (seen key) (Some i) (repeat_at bytes (i + 1) (add seen key) [] rest))
+      (repeat_at bytes (i + 1) seen key rest))))

@@ -1,4 +1,11 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.stanza.crate.needs use duplicate-prove-goal
+from native.List use get_elem?-eq-get_or
+
+pub from Rattle.std.specs.Lemmas.Lookups use with_maps as default_tactic
+
+pub duplicate-prove {𝓁} : duplicate-prove-goal {𝓁}
+duplicate-prove known =
+  grind (get_elem?-eq-get_or known.args.bytes.now 0 {n = known.loop-role.i} (omega known.len.ensures.value))
