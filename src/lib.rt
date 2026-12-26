@@ -98,6 +98,7 @@ fn lower(b: u8) -> u8
     if b >= b'A' && b <= b'Z' { b + 32 } else { b }
 }
 
+#[total]
 fn insert(names: &mut HashSet<Vec<u8>>, key: Vec<u8>) -> bool
     ensures fresh { result ≡ not (specs.members names.old key) }
     ensures seen { specs.members names.new ≡ specs.add (specs.members names.old) key }
@@ -105,6 +106,7 @@ fn insert(names: &mut HashSet<Vec<u8>>, key: Vec<u8>) -> bool
     names.insert(key)
 }
 
+#[total]
 fn duplicate(bytes: &[u8], roles: &[u8]) -> Option<usize>
     ensures { result ≡ specs.repeat_at bytes.now 0 specs.empty [] roles.now }
 {
@@ -135,4 +137,22 @@ fn duplicate(bytes: &[u8], roles: &[u8]) -> Option<usize>
         i += 1;
     }
     None
+}
+
+/// Return roles, byte offset and error number. Only zero permits using the roles.
+#[total]
+pub fn read(bytes: &[u8]) -> (Vec<u8>, usize, u8)
+    ensures { specs.Verdict bytes.now result }
+{
+    let (roles, reason) = boundaries(bytes);
+    let (at, code) = match duplicate(bytes, &roles) {
+        Some(i) => (i, 14),
+        None => (roles.len(), reason),
+    };
+
+    if let Err(error) = str::from_utf8(bytes) {
+        let invalid = error.valid_up_to();
+        if invalid < at { return (roles, invalid, 15); }
+    }
+    (roles, at, code)
 }

@@ -1,3 +1,6 @@
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from Rattle.core.specs.Text.Utf8Error use IsLongestValid
+from RattleGenerated.Prelude use ◌⊎◌, ◌<◌
 from RattleGenerated.Prelude use
     Bool, List, [], cond, eqb, false, leb, ltb, refl, true, ℕ, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌
 from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp
@@ -86,3 +89,30 @@ repeat_at bytes i seen key (role ∷ rest) =
   (cond (eqb role 3 && eqb b 58)
       (cond (seen key) (Some i) (repeat_at bytes (i + 1) (add seen key) [] rest))
       (repeat_at bytes (i + 1) seen key rest))))
+
+abbrev pub locate : Output → Option ℕ → ℕ × ℕ
+locate scan None = (length scan.0, scan.1)
+locate scan (Some i) = (i, 14)
+
+abbrev pub syntax : Key → ℕ × ℕ
+syntax bytes =
+  let scan = walk 0 [] bytes in
+  locate scan (repeat_at bytes 0 empty [] scan.0)
+
+abbrev pub Verdict : Key → (List ℕ × ℕ × ℕ) → Type 0
+Verdict bytes answer =
+  (answer.0 ≡ (walk 0 [] bytes).0) ×
+  ((IsUtf8 bytes × ((answer.1, answer.2) ≡ syntax bytes))
+   ⊎ ((i : ℕ) × (¬ (IsUtf8 bytes)) × IsLongestValid bytes i × (i < length bytes) ×
+     ((answer.1, answer.2) ≡ cond (ltb i (syntax bytes).0) (i, 15) (syntax bytes))))
+
+-- A derivation consumes one byte and one role together. It cannot skip
+-- a line, or stop with a partial name or an empty value.
+abbrev pub Lines : ℕ → Key → Key → Type 0
+Lines p [] [] = finish p ≡ 0
+Lines p [] (_ ∷ _) = ⊥
+Lines p (_ ∷ _) [] = ⊥
+Lines p (b ∷ bs) (r ∷ rs) = (r ≡ next p b) × (r < 8) × Lines r bs rs
+
+abbrev pub Reading : Key → Key → Type 0
+Reading bytes roles = Lines 0 bytes roles × IsUtf8 bytes × (repeat_at bytes 0 empty [] roles ≡ None)

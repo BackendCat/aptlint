@@ -4,6 +4,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.stanza.crate.needs use duplicate-prove-goal
 from native.List use get_elem?-eq-get_or
 
+pub mod Reading
 pub from Rattle.std.specs.Lemmas.Lookups use with_maps as default_tactic
 
 pub duplicate-prove {𝓁} : duplicate-prove-goal {𝓁}
