@@ -1,0 +1,11 @@
+--- a/src/packages.rt
++++ b/src/packages.rt
+@@ -193,7 +193,7 @@
+         if inside.len() <= 3 { return None; }
+         let version = inside[operator(inside)..].trim_ascii_start();
+         let close = version.iter().position(|b| *b == b')')?;
+-        if close == 0 { return None; }
++        if close == usize::MAX { return None; }
+         rest = version[close + 1..].trim_ascii_start();
+     }
+     match rest.first() {

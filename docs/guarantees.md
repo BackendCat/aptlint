@@ -15,7 +15,8 @@ promises say what is refused, and a program that refuses everything would keep t
 | An index that keeps these rules is not refused for its form. | proof | `read`: `taken` |
 | A line that isn't indented never becomes part of the field above it, and an indented one never becomes a field. | proof | `Lines`, `owned` |
 | What APT needs to offer and fetch a package is there: `Package`, `Version`, `Architecture`, `Filename`, `Size`, and `SHA256` or `SHA512`. | tests | `test_needed_fields`, `test_values`, [tests/apt.py](../tests/apt.py) |
-| A repository in which APT finds nothing wrong is taken, also with the habits of large publishers that Policy doesn't allow. | tests, and 51 public indexes tried by hand on 2026-12-26 | `test_good_records`, `test_what_working_repositories_do` |
+| The names of other packages can be read by APT, in the nine fields where it looks for them. | tests, and `tests/apt.py` | `test_relations` |
+| A repository in which APT finds nothing wrong is taken, also with the habits of large publishers that Policy doesn't allow. | tests, and 62 public indexes tried by hand on 2026-12-26 | `test_good_records`, `test_what_working_repositories_do` |
 | One version of a package doesn't stand in an index twice with different fields. | tests | `test_same_version_twice` |
 | The script in the README signs nothing after a refusal. | tests | [tests/readme.py](../tests/readme.py) |
 

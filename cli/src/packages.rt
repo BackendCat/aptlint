@@ -156,7 +156,59 @@ fn examine<'a>(record: &mut Record<'a>, name: &[u8], value: &'a [u8]) -> Option<
         (b'm', 6) if is(b"MD5sum") => digest(value, 32, "MD5sum"),
         // APT 2.6 of Debian 12 says "The package cache file is corrupted" to a shorter one.
         (b'd', 15) if is(b"Description-md5") => digest(value, 32, "Description-md5"),
+        (b'p', 8) if is(b"Provides") && value.is_empty() => Some(String::from(
+            "an empty Provides. APT 2.8 of Ubuntu 24.04 can't read the index at all then. Delete the field",
+        )),
+        _ if RELATIONS.iter().any(|field| is(field)) && !are_relations(value) => Some(String::from(
+            "APT can't read these relations, and then not the index at all. They look like `a, b (>= 1.0) | c`",
+        )),
         _ => None,
+    }
+}
+
+/// The fields in which APT looks for the names of other packages.
+const RELATIONS: [&[u8]; 9] = [
+    b"Depends", b"Pre-Depends", b"Recommends", b"Suggests", b"Enhances", b"Conflicts", b"Breaks", b"Replaces", b"Provides",
+];
+
+/// Whether APT can read them. It takes more than Policy allows, such as a comma at the end or `(> 1)`.
+fn are_relations(value: &[u8]) -> bool {
+    let mut rest = value.trim_ascii_start();
+    while !rest.is_empty() {
+        let Some(behind) = after_relation(rest) else { return false; };
+        rest = behind;
+    }
+    true
+}
+
+/// What stands behind the first relation and its `,` or `|`.
+fn after_relation(text: &[u8]) -> Option<&[u8]> {
+    let ends = |b: &u8| b.is_ascii_whitespace() || b"(),|[]<>".contains(b);
+    let name = text.iter().position(ends).unwrap_or(text.len());
+    if name == 0 { return None; }
+    let mut rest = text[name..].trim_ascii_start();
+    if rest.starts_with(b"(") {
+        let inside = rest[1..].trim_ascii_start();
+        // Up to 2.8, APT stops at a short one that ends the field, such as `(=1)`. 3.0 reads it.
+        if inside.len() <= 3 { return None; }
+        let version = inside[operator(inside)..].trim_ascii_start();
+        let close = version.iter().position(|b| *b == b')')?;
+        if close == 0 { return None; }
+        rest = version[close + 1..].trim_ascii_start();
+    }
+    match rest.first() {
+        None => Some(rest),
+        Some(b',' | b'|') => Some(rest[1..].trim_ascii_start()),
+        Some(_) => None,
+    }
+}
+
+/// The length of the operator in front of a version. Without one, APT takes `=`.
+fn operator(text: &[u8]) -> usize {
+    match text {
+        [b'<' | b'>' | b'!', b'=', ..] | [b'<', b'<', ..] | [b'>', b'>', ..] => 2,
+        [b'<' | b'>' | b'=', ..] => 1,
+        _ => 0,
     }
 }
 

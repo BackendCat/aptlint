@@ -98,13 +98,14 @@ rsync -a /srv/staging/dists server:/srv/repository/
 
 - broken lines, comments, a field that stands twice, Windows line ends, text that isn't UTF-8;
 - a package without `Version`, `Architecture`, `Filename`, `Size` or `SHA256`, and digests that can't be right;
+- a `Depends` or another list of packages that APT can't read, which stops `apt-get update` for everybody;
 - one version of a package twice, with different contents;
 - a `Packages.gz` or `Packages.xz` that holds something else than `Packages`;
 - a repository in which no package is left, as when `dpkg-scanpackages` stopped and the script went on.
 
 [Each fault and its repair](docs/faults.md).
 
-**Wrong alarms.** It refused none of 51 public indexes with 275,548 packages, such as those of Debian, PostgreSQL, Docker and HashiCorp (2026-12-26). If it refuses one that APT reads well, [tell us](https://github.com/BackendCat/aptlint/issues).
+**Wrong alarms.** It refused none of 62 public indexes with 663,041 packages, such as those of Debian, PostgreSQL, Docker and HashiCorp (2026-12-26). If it refuses one that APT reads well, [tell us](https://github.com/BackendCat/aptlint/issues).
 
 ## Compared to
 
@@ -122,7 +123,7 @@ The rest is tested, not proved: missing fields, digests, files and messages. [Ea
 
 - It reads indexes only. It doesn't see that a `.deb` is missing or another one, or that `Release` is old.
 - `Packages.bz2`, `.zst`, `.lzma` and `.lz4` aren't read, and nothing is said about them beside a `Packages`.
-- An empty `Depends:` is taken.
+- An empty `Depends:` is taken, and so are names of packages that don't exist.
 - An index of 76 MB takes 0.2 seconds and 150 MB of memory on a laptop, and 0.7 seconds as `.xz`.
 
 ## Documentation

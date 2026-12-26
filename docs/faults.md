@@ -5,7 +5,7 @@ For each message: what the fault does to the users of a repository, and what to 
 ## What aptlint refuses
 
 "APT" is what `apt-get` did with a repository that has just this fault, in containers of Debian 12 and 13 and Ubuntu 24.04 and
-26.04 (APT 2.6, 3.0, 2.8 and 3.2), as of 2026-12-26. `apt-get update` says nothing about it unless the table says so.
+26.04 (APT 2.6, 3.0, 2.8 and 3.2), as of 2026-12-26. The rows about relations and `Provides` were tried with 2.8.4 and 3.0 only. `apt-get update` says nothing about it unless the table says so.
 [tests/apt.py](../tests/apt.py) repeats it.
 
 | Fault | What it does | Repair |
@@ -24,6 +24,9 @@ For each message: what the fault does to the users of a repository, and what to 
 | Neither `SHA256` nor `SHA512` | It can't be fetched: `Insufficient information available to perform this download securely`. `MD5sum` isn't enough. | Make the index with a newer tool. |
 | A digest with capital letters or another length | It can't be fetched: `Hash Sum mismatch`, even if a second digest is right. | |
 | A `Description-md5` of another length | In Debian 12, `apt-get update` fails for everybody: `The package cache file is corrupted`. | Delete it, or make it right. |
+| A relation that APT can't read in `Depends`, `Pre-Depends`, `Recommends`, `Suggests`, `Enhances`, `Conflicts`, `Breaks`, `Replaces` or `Provides`: `a,, b`, `a (>= )`, `a (>= 1.0`, `a b`, `a [amd64]` | `apt-get update` fails for the whole repository: `Problem parsing dependency`. APT then says that its lists can't be parsed, and installs nothing from other repositories either. | Write `a, b (>= 1.0) \| c`. Often a variable of the build was empty. |
+| `a (=1)` at the end of such a field | The same in APT 2.8. 3.0 reads it. | Put a space behind the `=`. |
+| An empty `Provides` | The same in APT 2.8. 3.0 reads it. | Delete the field. |
 | One version twice, with other contents | APT installs either one, and can install it again and again. | Give the new one a new version. |
 | `Packages.gz` or `Packages.xz` that isn't `Packages` | APT prefers the compressed one, so users stay with the old index. `gzip -k` without `-f` keeps an old file. | Compress again. |
 | No package in any index | Every package is gone from the repository. `dpkg-scanpackages` writes an empty file if it stops at one bad `.deb`. | Look at what the tool said. |
@@ -32,7 +35,11 @@ For each message: what the fault does to the users of a repository, and what to 
 
 These are against Policy or the description of the format, but APT reads them, and repositories that people use have them:
 
-- a field without a value (HashiCorp, Grafana, GitHub CLI and Caddy, as of 2026-12-26). So an empty `Depends:` is not found either;
+- a field without a value (HashiCorp, Grafana, GitHub CLI and Caddy, as of 2026-12-26), except `Provides`. So an empty `Depends:` is not found either;
+- relations that Policy doesn't allow: a comma at the end, `(> 1)`, `(1)`, a version with a space, a name with capital letters;
+- `Provides: a (>= 1)` and `Provides: a | b`. APT warns, and ignores that name;
+- a `Multi-Arch`, `Essential`, `Important` or `Protected` with an unknown value. APT warns at each call;
+- a name or version of 65,535 bytes or more. APT 2.8 and 3.0 crash at it;
 - records that don't begin with `Package` (Charm);
 - the same record twice (Jenkins);
 - an `Installed-Size` that isn't a number.
@@ -43,6 +50,9 @@ Debian stable and testing, Docker, Elastic, Element, GitHub CLI, GitLab Runner, 
 Jellyfin, Jenkins, KDE neon, Kubernetes, libcontainers (openSUSE), LLVM, MariaDB, MongoDB, Mozilla, nginx, NodeSource, NVIDIA CUDA,
 Opera, PostgreSQL, Proxmox, Raspbian, Rspamd, Signal, Slack, Spotify, Sublime Text, Syncthing, Tailscale, TeamViewer, Tor, Ubuntu for
 arm64, VirtualBox, Visual Studio Code, WineHQ and Zabbix.
+
+The rules about relations came later that day. With them it read 62 public indexes with 663,041 packages, and refused none. Debian
+sid and experimental, Ubuntu universe, Kali, Devuan and Raspberry Pi OS are among these.
 
 ## Which tools let a bad package in
 
