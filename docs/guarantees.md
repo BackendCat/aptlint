@@ -61,9 +61,9 @@ Restore the intended package or rebuild the indexes. Regenerate all checksums to
 | In a folder, every `Packages`, `Packages.gz` and `Packages.xz` below it is checked, also behind links, and one that can't be read gives status 2. | tests | `test_a_whole_repository`, `test_links`, `test_unreadable` |
 | With `--staged`, each relative Filename resolves within a stable root to a regular file of the stated Size. | tests | `test_staged`, `test_staged_root` |
 | A compressed index that holds something else than the one beside it is refused. | tests | `test_an_old_packed_form` |
-| A compressed index that is cut or damaged is never taken for whole. | tests | `test_damaged_archives`, `test_each_form` |
+| gzip checks the header CRC if present, the data CRC and the length. | tests | `test_damaged_archives`, `test_gzip_header_crc` |
 | A gzip index can have many members, including empty ones. Each member starts with a small buffer that grows with its own output. | tests | `test_many_gzip_members`, `test_growth` |
-| gzip and xz files are unpacked as gzip and xz unpack them. | proof for the deflate stream (Rattle's zlib example), tests for all else | `test_gzip_as_others_write_it`, `test_xz_as_others_write_it` |
+| Use gzip or plain LZMA2 in xz with CRC64. | proof for deflate (Rattle's zlib example), tests otherwise | `test_gzip_as_others_write_it`, `test_xz_as_others_write_it` |
 | If no package is left in anything that was checked, the status is 1. | tests | `test_nothing_at_all` |
 | Nothing is written, changed or sent. | nothing: read in the code | |
 
