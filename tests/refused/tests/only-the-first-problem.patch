@@ -4,7 +4,7 @@
              at += field.whole;
          }
          records += 1;
-+        if !problems.is_empty() { break; }
++        if problems.count > 0 { break; }
  
          let mut lacks = |is_there: bool, message: &str| {
              if !is_there { problems.push(Problem { at: start, message: String::from(message), quote: false }); }
