@@ -212,6 +212,34 @@ An index is copied from the control files in the .deb files. Repair or remove th
                 self.put("Packages", pack(BASE))
                 self.assertIn("its name doesn't say so", self.expect(2, "Packages"))
 
+    def test_staged(self):
+        self.put("stage/dists/test/Packages.gz", gzip.compress(BASE.replace(b"Filename: pool", b"fILEname: ./pool")))
+        self.expect(0, "stage")
+        self.assertIn("Packages.gz:7: package example: cannot find", self.expect(1, "--staged", "stage"))
+        self.put("stage/pool/example.deb", b"a" * 17)
+        self.expect(0, "--staged", "stage")
+        self.assertEqual(self.run_on("--staged", "stage").stdout, self.run_on("stage").stdout)
+        for size in (0, 16, 18):
+            self.put("stage/pool/example.deb", b"x" * size)
+            self.expect(0, "stage")
+            self.assertIn(f"Size says 17 bytes but the staged file has {size}", self.expect(1, "--staged", "stage"))
+        self.put("stage/pool/example.deb", b"a" * 17)
+        self.put("stage/dists/test/Packages.gz", gzip.compress(BASE + BASE.replace(b"1.0", b"1.1").replace(b"pool/", b"other/")))
+        self.assertIn("Packages.gz:17:", self.expect(1, "--staged", "stage"))
+
+    def test_staged_root(self):
+        self.put("stage-two/file", b"x" * 17)
+        self.put("stage/pool/name", b"x" * 17)
+        (self.folder / "stage/inside").symlink_to("pool/name")
+        (self.folder / "stage/other").symlink_to("../stage-two/file")
+        for target, reason in [(b"inside", ""), (b"other", "outside"), (b"pool", "regular file"),
+                               (b"pool/../inside", "relative"), (b"/pool/name", "relative")]:
+            with self.subTest(target=target):
+                self.put("stage/Packages", BASE.replace(b"pool/example.deb", target))
+                self.assertIn(reason, self.expect(int(bool(reason)), "--staged", "stage"))
+        for args in [[], ["stage", "stage"], ["stage/Packages"], ["-"], ["absent"]]:
+            self.expect(2, "--staged", *args)
+
     def test_a_whole_repository(self):
         for suite in ["stable", "testing"]:
             for processor in ["amd64", "arm64"]:

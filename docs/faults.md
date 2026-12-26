@@ -103,3 +103,13 @@ The value of `Depends` that each reader found, in a record that needs `needed`. 
 These readers have other tasks than a check before publishing, and several of them read on by intention. The records are in
 [tests/cases.py](../tests/cases.py), the calls in [tests/compare.py](../tests/compare.py) and [tests/compare.rs](../tests/compare.rs).
 APT was called by `apt_pkg.TagFile`, python-debian by `Deb822.iter_paragraphs` without APT, dpkg by `--update-avail`.
+
+## A complete staging folder
+
+With `aptlint --staged ROOT`, status 1 also covers a missing file, a directory
+in its place, a path outside the root or a file of the wrong length.
+Read the quoted Filename relative to ROOT. Check that the publish job
+has finished copying the pool and that the index and pool belong together.
+A matching length cannot tell you whether the bytes have changed.
+Aptly users can run this after publishing to a private folder and before
+making it public. For an index alone, omit `--staged`.

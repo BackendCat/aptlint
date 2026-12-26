@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 - 2026-12-26
+
+Run `aptlint --staged ROOT` on a complete local repository to catch
+missing files and wrong sizes. The ordinary index check stays the same.
+Long lists of conflicts count every problem without looking up line
+numbers for those beyond the first twenty.
+
 ## 0.1.1 - 2026-12-26
 
 - **`aptlint` 0.1.0 let through an index that no APT can read.** It looked at no `Depends`, so `Depends: a,, b` or `Depends: a (>= )`

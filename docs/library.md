@@ -80,7 +80,7 @@ bazel_dep(name = "aptlint")
 git_override(
     module_name = "aptlint",
     remote = "https://github.com/BackendCat/aptlint.git",
-    tag = "v0.1.1",
+    tag = "v0.2.0",
 )
 
 bazel_dep(name = "rattle")

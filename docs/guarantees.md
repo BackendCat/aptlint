@@ -34,6 +34,7 @@ promises say what is refused, and a program that refuses everything would keep t
 | Promise | Held by | Where |
 |---|---|---|
 | In a folder, every `Packages`, `Packages.gz` and `Packages.xz` below it is checked, also behind links, and one that can't be read gives status 2. | tests | `test_a_whole_repository`, `test_links`, `test_unreadable` |
+| With `--staged`, each relative Filename resolves within a stable root to a regular file of the stated Size. | tests | `test_staged`, `test_staged_root` |
 | A compressed index that holds something else than the one beside it is refused. | tests | `test_an_old_packed_form` |
 | A compressed index that is cut or damaged is never taken for whole. | tests | `test_damaged_archives`, `test_each_form` |
 | gzip and xz files are unpacked as gzip and xz unpack them. | proof for the deflate stream (Rattle's zlib example), tests for all else | `test_gzip_as_others_write_it`, `test_xz_as_others_write_it` |
@@ -58,7 +59,7 @@ promises say what is refused, and a program that refuses everything would keep t
 
 ## What we do not promise
 
-- **That a package can be installed.** An index can be in order and name a `.deb` that isn't there, or lack a dependency that the
+- **That a package can be installed.** An index can name a missing `.deb` unless checked with `--staged`, or lack a dependency that the
   program needs. After publishing, install from the repository once on a test computer.
 - **That a digest is right.** Only its form is checked. `apt-ftparchive` and the others compute it.
 - **That nothing is missing.** The line for each index that is in order has the number of packages. If yours has fewer than yesterday,
@@ -71,3 +72,5 @@ promises say what is refused, and a program that refuses everything would keep t
 ## Rebuilding a release
 
 In a source checkout on Linux x86-64 with Bazelisk as bazel, Git, curl, zstd, GNU tar, gzip and a C toolchain, `tools/rebuild.sh vX.Y.Z` fetches the tag, checks the pinned Rattle compiler package, builds the program and compares the whole archive byte for byte with the download.
+
+Allow about half an hour and 9 GB free in `TMPDIR` for a rebuild. This estimate comes from one DKIM rebuild.
