@@ -176,7 +176,7 @@ the tree. Use `--help`, `-h` or `--version` on its own.
 
 Publish only after 0. The status describes the checks. If the disk fills up or a pipe closes, the status stays the same. Check a saved report separately before relying on it.
 
-**aptly and reprepro** sign in the same step that writes the index. So let them write to a folder that isn't served, check that, and then copy it:
+**aptly and reprepro** can sign during export. Export to a staging folder, check it and copy it:
 
 ```bash
 reprepro -b /srv/staging includedeb stable new.deb &&
@@ -186,8 +186,8 @@ rsync -a /srv/staging/dists server:/srv/repository/
 ```
 
 Give `--staged` the directory containing both `dists` and `pool`, or the root of a flat repository.
-For aptly, check the public prefix, such as `~/.aptly/public/private`. If aptly writes `Packages.bz2`,
-add `-skip-bz2` to `aptly publish snapshot`. The content check refuses a bzip2 index even beside a readable copy.
+For aptly, check the public prefix, such as `$HOME/.aptly/public/private`. Use `aptly publish snapshot -skip-bz2 NAME`
+with your snapshot name. The content check refuses `Packages.bz2` even beside a readable copy.
 For Pages, check the tree you will upload.
 
 With `--contents`, aptlint reads the file for each valid record. At least one of `SHA256` and `SHA512`
