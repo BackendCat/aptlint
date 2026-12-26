@@ -102,12 +102,12 @@ jobs:
 For indexes alone, replace the last step with the following one. Look in the job summary for the broken line.
 
 ```yaml
-      - uses: BackendCat/aptlint@119b3cc1296ca28247ce9898e9db0f57c3b6edf5
+      - uses: BackendCat/aptlint@44571e2849df401b0cd15d85802a6efac22ff139
         with:
           path: stage
 ```
 
-The Action runs aptlint 0.2.1. It checks the indexes even if the packages are elsewhere.
+The Action runs aptlint 0.3.0. It checks the indexes even if the packages are elsewhere.
 It can report success with missing or wrong packages. If your workflow still uses 0.1.1,
 update the revision after `@`. That version can exhaust memory on a small compressed file.
 
