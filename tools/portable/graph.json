@@ -23,8 +23,16 @@
     "_deps/rattle/examples/zlib/inflate",
     "bytes common format lemmas"
   ],
+  "sha256": [
+    "_deps/passhash/hashing/sha256",
+    ""
+  ],
+  "sha2_512": [
+    "_deps/passhash/hashing/sha2_512",
+    ""
+  ],
   "cli": [
     "cli",
-    "aptlint common inflate"
+    "aptlint common inflate sha256 sha2_512"
   ]
 }

@@ -42,7 +42,7 @@ tools/licenses.sh > "$out/$name/LICENSES-OF-OTHERS.txt"
 git -c tar.umask=0022 archive HEAD -- \
   LICENSE README.md CHANGELOG.md docs CONTRIBUTING.md SECURITY.md examples/Packages \
   examples/depends/src/main.rt specs/grammar.md specs/Lib.antt src/lib.rt proofs/Reading.antt tests/apt.py \
-  tests/cases.py tests/compare.py tests/compare.rs tests/model.py tests/program.py tests/readme.py \
+  tests/cases.py tests/compare.py tests/compare.rs tests/model.py tests/program.py tests/contents.py tests/readme.py \
   tests/tools.py | tar -xf - -C "$out/$name"
 
 committed=$(git log -1 --format=%ct)

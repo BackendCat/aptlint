@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 upstream=.cache/upstream
 
 echo "The program is under the MIT license, in the file LICENSE beside this one."
-echo "It contains code by others, under the licenses below: Rattle's library, and the decoder of deflate in Rattle's example of zlib."
+echo "It includes code from Rattle, its zlib example, passhash and RustCrypto."
 
 # The same text often lies in several folders.
 declare -A printed
@@ -32,3 +32,7 @@ find $upstream/rattle/library $upstream/rattle/examples/zlib $upstream/rattle/th
   while IFS= read -r -d '' file; do
     print "Rattle: ${file#"$upstream/"}" "$file"
   done
+
+# From the passhash commit in MODULE.bazel. Keep both notices with the release recipe.
+print "passhash, https://github.com/BackendCat/passhash (LICENSE)" tools/licenses/passhash/LICENSE
+print "RustCrypto SHA-2 port in passhash (hashing/licenses/sha2-MIT)" tools/licenses/passhash/hashing/licenses/sha2-MIT
