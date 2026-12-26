@@ -83,8 +83,8 @@ into success. Help and version also return 0.
 - **That nothing is missing.** The line for each index that is in order has the number of packages. If yours has fewer than yesterday,
   look why.
 - **That an indented field is found.** ` Depends: x` below a description is text by the rules, and nobody can tell what was meant.
-- **A bound on time and memory.** An index is held in memory whole, with one more byte for each byte. A file that is made for it can take
-  very long, or unpack to more than your memory. The program is for your own indexes.
+- **A bound on time and memory.** An index is held in memory whole, with one more byte for each byte. A `.gz` or `.xz` that unpacks to more than
+  512 MiB is refused with status 2. Plain text has no limit. The program is for your own indexes.
 - **Other files:** `Release`, `Sources`, `Contents`, translations, and the copies in `by-hash`.
 
 ## Rebuilding a release

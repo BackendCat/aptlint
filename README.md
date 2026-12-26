@@ -179,6 +179,7 @@ The decision from the totals and the final warning text are proved. Tests cover 
 - By default it reads indexes only. Even with `--staged` it checks file metadata only.
   It cannot detect a same-size swap, an old `Release` file, a broken URL or a failed upload.
   Test a download from the published site separately.
+- A `Packages.gz` or `.xz` that unpacks to more than 512 MiB is refused with status 2. A made-up one of 458 KB filled 6 GB of memory.
 - `Packages.bz2`, `.zst`, `.lzma` and `.lz4` aren't read, and nothing is said about them beside a `Packages`.
 - An empty `Depends:` is taken, and so are names of packages that don't exist.
 - An index of 76 MB takes 0.2 seconds and 150 MB of memory on a laptop, and 0.7 seconds as `.xz`.

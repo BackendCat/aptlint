@@ -3,6 +3,11 @@
 use crate::{gzip, xz};
 use std::path::PathBuf;
 
+/// The largest index of Debian and Ubuntu has less than 100 MB. A file of 500 KB can unpack to more than fits in memory.
+pub const MOST_CONTENT: usize = 512 << 20;
+
+pub const TOO_LARGE: &str = "this unpacks to more than 512 MiB, so it was not read. No index is that large";
+
 /// The name decides, as it does for APT.
 pub fn file(path: &PathBuf) -> Result<Vec<u8>, String> {
     let packed = match std::fs::read(path) {

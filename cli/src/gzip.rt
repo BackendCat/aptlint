@@ -1,6 +1,7 @@
 //! gzip, RFC 1952. Rattle's own proved example of zlib does the deflate stream.
 
 use crate::checksums::Crc;
+use crate::unpack::{MOST_CONTENT, TOO_LARGE};
 use common::Error;
 use inflate::inflate;
 
@@ -18,16 +19,21 @@ pub fn unpack(packed: &[u8]) -> Result<Vec<u8>, String> {
     let mut content = Vec::new();
     let mut rest = packed;
     loop {
-        let Some((member, after)) = member(rest, &crc) else { return Err(String::from(DAMAGED)) };
+        let body = body(rest).ok_or(DAMAGED)?;
+        let (member, read) = inflated(body, MOST_CONTENT - content.len())?;
+        let trailer = body.get(read..read + 8).ok_or(DAMAGED)?;
+        if little(&trailer[..4]) != crc.sum(&member) || little(&trailer[4..]) != member.len() as u64 & 0xFFFFFFFF {
+            return Err(String::from(DAMAGED));
+        }
         if content.is_empty() { content = member; } else { content.extend_from_slice(&member); }
-        rest = after;
+        rest = &body[read + 8..];
         // Some publishers fill the file up with zeros, and gzip and APT take that.
         if rest.iter().all(|&b| b == 0) { return Ok(content); }
     }
 }
 
-/// The content of the member that `packed` begins with, and what is behind it.
-fn member<'a>(packed: &'a [u8], crc: &Crc) -> Option<(Vec<u8>, &'a [u8])> {
+/// What stands behind the header of a member.
+fn body(packed: &[u8]) -> Option<&[u8]> {
     if !begins(packed) || packed.len() < 18 || packed[2] != 8 { return None; }
     let flags = packed[3];
     if flags & 0xe0 != 0 { return None; }
@@ -41,25 +47,25 @@ fn member<'a>(packed: &'a [u8], crc: &Crc) -> Option<(Vec<u8>, &'a [u8])> {
         }
     }
     if flags & 2 != 0 { at += 2; }
-    let body = packed.get(at..)?;
+    packed.get(at..)
+}
 
+/// The content of a member, and how many bytes of the body it took.
+fn inflated(body: &[u8], left: usize) -> Result<(Vec<u8>, usize), &'static str> {
     // The end of the file says how long the last member is. For any other this is a guess.
-    let guess = little(&packed[packed.len() - 4..]) as usize;
-    let most = body.len().saturating_mul(MOST_GROWTH).saturating_add(64);
-    let mut room = guess.max(body.len().saturating_mul(3)).clamp(64, most);
+    let guess = little(&body[body.len().saturating_sub(4)..]) as usize;
+    let most = body.len().saturating_mul(MOST_GROWTH).saturating_add(64).min(left);
+    let mut room = guess.max(body.len().saturating_mul(3)).max(64).min(most);
     loop {
         let mut content = vec![0u8; room];
         match inflate(body, &mut content) {
             Ok((written, read)) => {
-                let trailer = body.get(read..read + 8)?;
                 content.truncate(written);
-                if little(&trailer[..4]) != crc.sum(&content) || little(&trailer[4..]) != written as u64 & 0xFFFFFFFF {
-                    return None;
-                }
-                return Some((content, &body[read + 8..]));
+                return Ok((content, read));
             }
             Err(Error::TooSmall) if room < most => room = room.saturating_mul(4).min(most),
-            Err(_) => return None,
+            Err(Error::TooSmall) if room == left => return Err(TOO_LARGE),
+            Err(_) => return Err(DAMAGED),
         }
     }
 }

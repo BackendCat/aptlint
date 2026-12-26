@@ -12,6 +12,7 @@ import random
 import subprocess
 import tempfile
 import unittest
+import zlib
 
 from cases import BAD_RELATIONS, BASE, GOOD_RELATIONS, LOST_RELATIONS, before_depends, cases
 
@@ -407,6 +408,23 @@ An index is copied from the control files in the .deb files. Repair or remove th
                     self.put("Packages" + suffix, bytes(broken))
                     run = self.run_on("Packages", "Packages" + suffix)
                     self.assertTrue(run.returncode == 2 or self.equal(run), (run, broken))
+
+    def test_growth(self):
+        """A small file may not fill the memory. Up to 512 MiB of content are read, as one member or as two."""
+        most = 512 << 20
+        lines = bytes(1 << 20).replace(b"\0", b"\n")
+
+        def packed(pack, size):
+            parts = [pack.compress(BASE)] + [pack.compress(lines) for _ in range((size - len(BASE)) >> 20)]
+            return b"".join(parts) + pack.compress(b"\n" * ((size - len(BASE)) % (1 << 20))) + pack.flush()
+
+        for name, new in [("Packages.gz", lambda: zlib.compressobj(6, zlib.DEFLATED, 31)), ("Packages.xz", lambda: lzma.LZMACompressor(preset=0))]:
+            half = packed(new(), most // 2)
+            for content, status in [(half + half, 0), (packed(new(), most), 0), (packed(new(), most + 1), 2), (half + packed(new(), most // 2 + 1), 2)]:
+                self.assertLess(len(content), 1_100_000)
+                self.put(name, content)
+                said = self.expect(status, name)
+                self.assertEqual("this unpacks to more than 512 MiB, so it was not read" in said, status == 2, said)
 
 
 if __name__ == "__main__":

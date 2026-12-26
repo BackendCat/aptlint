@@ -3,6 +3,7 @@
 //! shows as a damaged file, and not as other content.
 
 use crate::checksums::Crc;
+use crate::unpack::{MOST_CONTENT, TOO_LARGE};
 
 const MAGIC: [u8; 6] = [0xfd, b'7', b'z', b'X', b'Z', 0];
 
@@ -53,7 +54,8 @@ fn stream<'a>(packed: &'a [u8], sums: &Sums, content: &mut Vec<u8>) -> Result<&'
         at += size;
 
         let before = content.len();
-        let used = lzma2(packed.get(at..).ok_or(DAMAGED)?, content).ok_or(DAMAGED)?;
+        let used = lzma2(packed.get(at..).ok_or(DAMAGED)?, content)
+            .ok_or(if content.len() > MOST_CONTENT { TOO_LARGE } else { DAMAGED })?;
         let unpacked = &content[before..];
         if packed_size.is_some_and(|n| n != used as u64) || unpacked_size.is_some_and(|n| n != unpacked.len() as u64) {
             return Err(DAMAGED);
@@ -140,6 +142,8 @@ fn lzma2(packed: &[u8], out: &mut Vec<u8>) -> Option<usize> {
     let mut window = None;
     let mut decoder: Option<Decoder> = None;
     loop {
+        // A chunk adds at most 2 MiB.
+        if out.len() > MOST_CONTENT { return None; }
         let control = *packed.get(at)?;
         if control == 0 { return Some(at + 1); }
         let size = 256 * *packed.get(at + 1)? as usize + *packed.get(at + 2)? as usize + 1;

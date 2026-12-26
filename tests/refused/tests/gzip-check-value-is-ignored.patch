@@ -1,11 +1,11 @@
 --- a/src/gzip.rt
 +++ b/src/gzip.rt
-@@ -53,7 +53,7 @@
-             Ok((written, read)) => {
-                 let trailer = body.get(read..read + 8)?;
-                 content.truncate(written);
--                if little(&trailer[..4]) != crc.sum(&content) || little(&trailer[4..]) != written as u64 & 0xFFFFFFFF {
-+                if little(&trailer[4..]) != written as u64 & 0xFFFFFFFF {
-                     return None;
-                 }
-                 return Some((content, &body[read + 8..]));
+@@ -22,7 +22,7 @@
+         let body = body(rest).ok_or(DAMAGED)?;
+         let (member, read) = inflated(body, MOST_CONTENT - content.len())?;
+         let trailer = body.get(read..read + 8).ok_or(DAMAGED)?;
+-        if little(&trailer[..4]) != crc.sum(&member) || little(&trailer[4..]) != member.len() as u64 & 0xFFFFFFFF {
++        if little(&trailer[4..]) != member.len() as u64 & 0xFFFFFFFF {
+             return Err(String::from(DAMAGED));
+         }
+         if content.is_empty() { content = member; } else { content.extend_from_slice(&member); }

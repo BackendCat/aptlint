@@ -1,0 +1,11 @@
+--- a/src/xz.rt
++++ b/src/xz.rt
+@@ -55,7 +55,7 @@
+ 
+         let before = content.len();
+         let used = lzma2(packed.get(at..).ok_or(DAMAGED)?, content)
+-            .ok_or(if content.len() > MOST_CONTENT { TOO_LARGE } else { DAMAGED })?;
++            .ok_or(DAMAGED)?;
+         let unpacked = &content[before..];
+         if packed_size.is_some_and(|n| n != used as u64) || unpacked_size.is_some_and(|n| n != unpacked.len() as u64) {
+             return Err(DAMAGED);
