@@ -9,9 +9,9 @@ from native.List use get_or
 from RattleGenerated.Prelude use Option, Some, None, not, ◌+◌, length
 
 -- A role also says what can come next. Zero starts a fresh stanza.
--- 0 separator, 1 initial, 2 name, 3 colon or padding, 4 value,
--- 5 field LF, 6 pending LF after an empty header, 7 indentation.
--- Higher numbers are refusals. See grammar.md and the command's messages.
+-- 0 empty line, 1 first letter of a name, 2 rest of the name, 3 colon or
+-- the blanks behind it, 4 value, 5 LF of a line of a field, 6 indentation.
+-- 7 and above are refusals: see Fault in src/lib.rt.
 
 abbrev pub space : ℕ → Bool
 space b = eqb b 32 || eqb b 9
@@ -21,31 +21,29 @@ printable b = leb 33 b && ltb b 127
 
 abbrev pub head : ℕ → ℕ → ℕ
 head previous b =
-  cond (space b) (cond (eqb previous 0) 8 7)
-  (cond (eqb previous 6) 9
+  cond (space b) (cond (eqb previous 0) 7 6)
   (cond (eqb b 10) 0
-  (cond (eqb b 35 || eqb b 45 || eqb b 58) 10
-  (cond (printable b) 1 10))))
+  (cond (eqb b 35 || eqb b 45 || eqb b 58) 8
+  (cond (printable b) 1 8)))
 
 abbrev pub name : ℕ → ℕ
-name b = cond (eqb b 58) 3 (cond (printable b) 2 11)
+name b = cond (eqb b 58) 3 (cond (printable b) 2 9)
 
 abbrev pub value : ℕ → ℕ → ℕ
 value previous b =
-  cond (eqb b 10) (cond (eqb previous 7) 12 (cond (eqb previous 3) 6 5))
+  cond (eqb b 10) (cond (eqb previous 6) 10 5)
   (cond (space b) previous
-  (cond (ltb b 32 || eqb b 127) 13 4))
+  (cond (ltb b 32 || eqb b 127) 11 4))
 
 abbrev pub next : ℕ → ℕ → ℕ
 next previous b =
   cond (eqb previous 4) (value previous b)
   (cond (eqb previous 1 || eqb previous 2) (name b)
-  (cond (eqb previous 3 || eqb previous 7) (value previous b) (head previous b)))
+  (cond (eqb previous 3 || eqb previous 6) (value previous b) (head previous b)))
 
 abbrev pub finish : ℕ → ℕ
 finish previous =
-  cond (eqb previous 1 || eqb previous 2) 11
-  (cond (eqb previous 3 || eqb previous 6) 9 (cond (eqb previous 7) 12 0))
+  cond (eqb previous 1 || eqb previous 2) 9 (cond (eqb previous 6) 10 0)
 
 abbrev pub Output : Type 0
 Output = List ℕ × ℕ
@@ -54,7 +52,7 @@ abbrev pub walk : ℕ → List ℕ → List ℕ → Output
 walk previous prefix [] = (prefix, finish previous)
 walk previous prefix (b ∷ rest) =
   let role = next previous b in
-  cond (ltb role 8) (walk role (prefix ++ [ role ]) rest) (prefix, role)
+  cond (ltb role 7) (walk role (prefix ++ [ role ]) rest) (prefix, role)
 
 abbrev pub Key : Type 0
 Key = List ℕ
@@ -91,7 +89,7 @@ repeat_at bytes i seen key (role ∷ rest) =
 
 abbrev pub locate : Output → Option ℕ → ℕ × ℕ
 locate scan None = (length scan.0, scan.1)
-locate scan (Some i) = (i, 14)
+locate scan (Some i) = (i, 12)
 
 abbrev pub syntax : Key → ℕ × ℕ
 syntax bytes =
@@ -103,25 +101,23 @@ Verdict bytes answer =
   (answer.0 ≡ (walk 0 [] bytes).0) ×
   ((IsUtf8 bytes × ((answer.1, answer.2) ≡ syntax bytes))
    ⊎ ((i : ℕ) × (¬ (IsUtf8 bytes)) × IsLongestValid bytes i × (i < length bytes) ×
-     ((answer.1, answer.2) ≡ cond (ltb i (syntax bytes).0) (i, 15) (syntax bytes))))
+     ((answer.1, answer.2) ≡ cond (ltb i (syntax bytes).0) (i, 13) (syntax bytes))))
 
 -- A derivation consumes one byte and one role together. It cannot skip
--- a line, or stop with a partial name or an empty value.
+-- a line, or stop inside a name or behind indentation alone.
 abbrev pub Lines : ℕ → Key → Key → Type 0
 Lines p [] [] = finish p ≡ 0
 Lines p [] (_ ∷ _) = ⊥
 Lines p (_ ∷ _) [] = ⊥
-Lines p (b ∷ bs) (r ∷ rs) = (r ≡ next p b) × (r < 8) × Lines r bs rs
+Lines p (b ∷ bs) (r ∷ rs) = (r ≡ next p b) × (r < 7) × Lines r bs rs
 
 abbrev pub Reading : Key → Key → Type 0
 Reading bytes roles = Lines 0 bytes roles × IsUtf8 bytes × (repeat_at bytes 0 empty [] roles ≡ None)
 
-abbrev pub line_number : ℕ → ℕ → ℕ → ℕ → Key → ℕ
-line_number at reason i line [] = line
-line_number at reason i line (b ∷ bs) =
-  let pending = eqb reason 9 && eqb (i + 1) at in
-  let advance = eqb b 10 && not pending in
-  cond (eqb i at) line (line_number at reason (i + 1) (cond advance (line + 1) line) bs)
+abbrev pub line_number : ℕ → ℕ → ℕ → Key → ℕ
+line_number at i line [] = line
+line_number at i line (b ∷ bs) =
+  cond (eqb i at) line (line_number at (i + 1) (cond (eqb b 10) (line + 1) line) bs)
 
 -- Length of the name and total byte count of one field, starting at
 -- its first byte. The exclusive end precedes the next field or separator.

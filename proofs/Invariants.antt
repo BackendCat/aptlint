@@ -20,8 +20,7 @@ line = record {
   loop-b = λ now.
     (now.number ≤ now.i + 1)
     × (now.i + length now.b-iterator ≡ length now.bytes.now)
-    × (line_number now.at now.reason now.i now.number now.b-iterator
-        ≡ line_number now.at now.reason 0 1 now.bytes.now);
+    × (line_number now.at now.i now.number now.b-iterator ≡ line_number now.at 0 1 now.bytes.now);
 }
 
 abbrev pub span {𝓁} : span-given {𝓁, _}
