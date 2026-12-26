@@ -20,6 +20,19 @@ fn main() {
     for item in bytes.split(|b| *b == 255) {
         let (roles, at, code) = stanza::read(item);
         if code == 0 {
+            let mut i = 0;
+            while i < roles.len() {
+                let (colon, width) = stanza::span(&roles[i..]);
+                if roles[i] == 0 {
+                    assert!(colon == 0 && width == 0);
+                    i += 1;
+                } else {
+                    assert!(roles[i] == 1 && colon > 0 && width > colon);
+                    assert!(item[i + colon] == b':' && !item[i..i + colon].contains(&b':'));
+                    assert!(roles[i + 1..i + width].iter().all(|&r| r > 1));
+                    i += width;
+                }
+            }
             let mut trace = String::new();
             for &role in &roles { trace.push((role + b'0') as char); }
             println!("+{}", trace);

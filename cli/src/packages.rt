@@ -62,10 +62,9 @@ pub fn check(bytes: &[u8], roles: &[u8]) {
 }
 
 fn field_at<'a>(bytes: &'a [u8], roles: &[u8], start: usize) -> Field<'a> {
-    let mut colon = start + 1;
-    while roles[colon] == 2 { colon += 1; }
-    let mut end = colon + 1;
-    while end < roles.len() && roles[end] > 1 { end += 1; }
+    let (name_len, width) = stanza::span(&roles[start..]);
+    let colon = start + name_len;
+    let end = start + width;
 
     let name = &bytes[start..colon];
     // Keep an initial LF. Even an empty first line folds a scalar.

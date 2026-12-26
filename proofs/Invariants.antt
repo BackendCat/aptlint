@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.stanza.crate.given use boundaries-given, duplicate-given, line-given
-from Rattle.stanza.specs use members, repeat_at, empty, line_number, walk
+from Rattle.stanza.crate.given use boundaries-given, duplicate-given, line-given, span-given
+from Rattle.stanza.specs use members, repeat_at, empty, line_number, walk, span as field_span
 from RattleGenerated.Prelude use [], length, ◌+◌, ◌≤◌, ◌≡◌
 
 abbrev pub boundaries {𝓁} : boundaries-given {𝓁, _}
@@ -22,4 +22,11 @@ line = record {
     × (now.i + length now.b-iterator ≡ length now.bytes.now)
     × (line_number now.at now.reason now.i now.number now.b-iterator
         ≡ line_number now.at now.reason 0 1 now.bytes.now);
+}
+
+abbrev pub span {𝓁} : span-given {𝓁, _}
+span = record {
+  loop-role = λ now.
+    (now.i + length now.role-iterator ≡ length now.roles.now)
+    × (field_span now.colon now.i now.role-iterator ≡ field_span 0 0 now.roles.now);
 }

@@ -122,3 +122,12 @@ line_number at reason i line (b ∷ bs) =
   let pending = eqb reason 9 && eqb (i + 1) at in
   let advance = eqb b 10 && not pending in
   cond (eqb i at) line (line_number at reason (i + 1) (cond advance (line + 1) line) bs)
+
+-- Length of the name and total byte count of one field, starting at
+-- its first byte. The exclusive end precedes the next field or separator.
+abbrev pub span : ℕ → ℕ → Key → ℕ × ℕ
+span colon i [] = (colon, i)
+span colon i (r ∷ rs) =
+  cond (eqb i 0)
+    (cond (eqb r 1) (span 1 1 rs) (0, 0))
+    (cond (ltb r 2) (colon, i) (span (cond (eqb r 2) (i + 1) colon) (i + 1) rs))
