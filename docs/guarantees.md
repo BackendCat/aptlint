@@ -18,7 +18,7 @@ promises say what is refused, and a program that refuses everything would keep t
 | Choose the status and final diagnostic from the mode and counts. | proved by [conclusion](../specs/Lib.antt) |
 | Add counts to messages, write them and return the status. | tested, with system calls trusted |
 
-One unread path gives 2 and the warning against publication. Otherwise any
+One unread index or folder gives 2 and the warning against publication. Otherwise any
 problem gives 1 and repair advice for the index or staging folder. Otherwise no packages gives 1 and the
 empty index advice. Only the remaining case gives 0 and no final diagnostic.
 The proof covers the exact last line for 1 and the suffix after the path
@@ -26,6 +26,10 @@ count for 2. Missing a file or forgetting a problem can still turn a refusal
 into success. Help and version also return 0.
 
 ## Before you publish
+
+Run `aptlint --staged --contents ROOT` on the complete repository and keep it unchanged through upload.
+If a package has the right length but different bytes, the error points to its `Filename` line.
+Restore the intended package or rebuild the indexes. Regenerate all checksums together.
 
 | Promise | Held by | Where |
 |---|---|---|
@@ -36,6 +40,8 @@ into success. Help and version also return 0.
 | APT can read the names of other packages and loses none, in the nine fields where it looks for them. | tests, and `tests/apt.py` | `test_relations` |
 | A repository in which APT finds nothing wrong is taken, also with the habits of large publishers that Policy doesn't allow. | tests, and 62 public indexes tried by hand on 2026-12-26 | `test_good_records`, `test_what_working_repositories_do` |
 | One version of a package doesn't stand in an index twice with different fields. | tests | `test_same_version_twice` |
+| With `--staged --contents`, each package matches every SHA256 and SHA512 in its record. At least one is required. | tests | [tests/contents.py](../tests/contents.py), `test_contents_same_size`, `test_contents_algorithms_and_layouts`, `test_contents_evidence`, `test_contents_one_path_each_record` |
+| With `--contents`, an unreadable package gives 1. An unreadable index or an unsupported `Packages.bz2`, `.lz4`, `.lzma` or `.zst` gives 2 even beside a readable copy. | tests | [tests/contents.py](../tests/contents.py), `test_contents_cannot_open`, `test_contents_siblings`, `test_contents_unreadable_sibling` |
 | The script in the README signs nothing after a refusal. | tests | [tests/readme.py](../tests/readme.py) |
 
 ## Understanding a refusal
@@ -79,7 +85,8 @@ into success. Help and version also return 0.
 
 - **That a package can be installed.** An index can name a missing `.deb` unless checked with `--staged`, or lack a dependency that the
   program needs. After publishing, install from the repository once on a test computer.
-- **That a digest is right.** Only its form is checked. `apt-ftparchive` and the others compute it.
+- **That APT will accept every checksum.** Without `--contents`, only the form of the digests is checked.
+  Even with it, a stale `SHA1` or `MD5sum` still makes APT refuse the download. Only `SHA256` and `SHA512` are compared with the file.
 - **That nothing is missing.** The line for each index that is in order has the number of packages. If yours has fewer than yesterday,
   look why.
 - **That an indented field is found.** ` Depends: x` below a description is text by the rules, and nobody can tell what was meant.
@@ -95,7 +102,7 @@ Allow about half an hour and 9 GB free in `TMPDIR` for a rebuild. This estimate 
 
 ## Using another release
 
-The [caller](first-use.md) pins v0.2.1. Within 0.x, public types, error cases
+The [caller](first-use.md) pins v0.3.0. Within 0.x, public types, error cases
 and proof imports may change between minor releases. Rebuild the caller
 and its proofs before upgrading. Check any file compatibility promises
 separately.

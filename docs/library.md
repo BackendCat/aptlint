@@ -82,7 +82,15 @@ bazel_dep(name = "aptlint")
 git_override(
     module_name = "aptlint",
     remote = "https://github.com/BackendCat/aptlint.git",
-    tag = "v0.2.1",
+    tag = "v0.3.0",
+)
+
+# The root module supplies the override for aptlint's CLI dependency too.
+bazel_dep(name = "passhash")
+git_override(
+    module_name = "passhash",
+    remote = "https://github.com/BackendCat/passhash.git",
+    commit = "6b1ea952a0d8c188460449b521560f891eab5dfa",
 )
 
 bazel_dep(name = "rattle")

@@ -1,6 +1,6 @@
 # aptlint
 
-The [GitHub Action](#in-github-actions) now stops with status 2 if a gzip or xz index expands beyond 512 MiB.
+A wrong package can have the right size. Before you sign, run `aptlint --staged --contents ROOT` to check the bytes too.
 
 Why does APT miss a dependency you listed in your repository?
 Before you publish, `aptlint` points to lines in the `Packages` index that can hide `Depends`.
@@ -12,7 +12,7 @@ The proof also checks the final decision. Given the counts, any unread path, any
 Tests cover the counts and the checks on dependencies.
 
 By default only the indexes are checked. `--staged` also checks package paths and sizes.
-A different file of the same size or an old `Release` file can still pass. Test a download after publishing.
+Add `--contents` to compare the packages with the SHA256 and SHA512 values in the indexes.
 
 [![proved build](https://github.com/BackendCat/aptlint/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/aptlint/actions/workflows/proved.yml)
 [![Linux and macOS](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-e9a93c)](#install)
@@ -20,12 +20,12 @@ A different file of the same size or an old `Release` file can still pass. Test 
 
 ## Example
 
-Run this in the staging folder to check its indexes and subfolders.
+Run this in the staging folder to check its indexes and the packages they list.
 In the index made by the script below, line 14 hides `Depends`. The shorter [Install](#install) example has the same error on line 3.
 Indent `It keeps old versions.` by one space in the package description. `Name:` stands for any field name.
 
 ```sh
-aptlint .
+aptlint --staged --contents .
 ```
 
 <!-- publish says -->
@@ -33,12 +33,13 @@ aptlint .
 ./Packages:14: package backup-tool: this line has no `Name:`, so APT can lose the field below it. If it belongs to the text above it, put a space in front of it
     It keeps old versions.
 aptlint: 1 problem. Do not publish this.
-An index is copied from the control files in the .deb files. Repair or remove the package, then make the index again.
+Check the staging folder and the packages, then make the indexes again.
 ```
 
 **Without the check your users find it.** `apt-get update` says nothing. APT takes that line and `Depends` for the name of one field, so it doesn't know what the package needs. The installation stops halfway, with `dependency problems - leaving unconfigured`, or with `field name 'It' must be followed by colon` if the `.deb` has the same fault. [Debian bug 1149125](https://bugs.debian.org/1149125) is about such a repository.
 
-Put the check before the signature in the script that builds your repository.
+Put the check after the last change to the packages and before the signature.
+Here the staging folder holds both the indexes and the packages.
 
 <!-- publish -->
 ```bash
@@ -47,10 +48,14 @@ set -euo pipefail
 cd /srv/staging                   # not the folder that is served
 apt-ftparchive packages pool > Packages
 gzip -9kf Packages
-aptlint .                         # ends the script if something is wrong
+aptlint --staged --contents .     # ends the script if something is wrong
 apt-ftparchive release . > Release
 gpg --yes --clearsign --output InRelease Release
 ```
+
+If the bytes differ, the error points to the `Filename` line. Restore the intended package
+or make the indexes again from the right files. Regenerate all checksums together.
+A stale `SHA1` or `MD5sum` still makes APT refuse a download even when both strong digests match.
 
 If all is well, it prints a line for each index, and the script goes on:
 
@@ -60,8 +65,8 @@ If all is well, it prints a line for each index, and the script goes on:
 
 ## In GitHub Actions
 
-With your Debian packages in `pool/`, check the staged indexes before signing or uploading.
-Look in the job summary for the broken line.
+With your Debian packages in `pool/`, check the indexes and package contents before signing or uploading.
+The last step verifies the proved Linux download before running it.
 
 ```yaml
 name: aptlint
@@ -81,17 +86,30 @@ jobs:
           cd stage
           dpkg-scanpackages --multiversion pool > Packages
           gzip -k Packages
+      - name: Check the staged packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          file=aptlint-0.3.0-linux-x86_64.tar.gz
+          curl -qfsSL -O "https://github.com/BackendCat/aptlint/releases/download/v0.3.0/$file"
+          gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.3.0 \
+            --signer-workflow BackendCat/aptlint/.github/workflows/release.yml
+          tar -xf "$file"
+          ./aptlint-0.3.0-linux-x86_64/aptlint --staged --contents "$GITHUB_WORKSPACE/stage"
+```
+
+For indexes alone, replace the last step with the following one. Look in the job summary for the broken line.
+
+```yaml
       - uses: BackendCat/aptlint@119b3cc1296ca28247ce9898e9db0f57c3b6edf5
         with:
           path: stage
 ```
 
-The Action runs aptlint 0.2.1. The 512 MiB limit applies to each compressed index after unpacking.
-If your workflow still uses 0.1.1, update the revision after `@`. That version can exhaust memory on a small compressed file.
-Both versions can report success with missing or wrong-sized packages. To check those too, run `aptlint --staged stage` on the complete repository.
-
-If you already generate indexes, use just the last step. Give it the staging folder
-to compare the plain and compressed copies. Publish only after status 0.
+The Action runs aptlint 0.2.1. It checks the indexes even if the packages are elsewhere.
+It can report success with missing or wrong packages. If your workflow still uses 0.1.1,
+update the revision after `@`. That version can exhaust memory on a small compressed file.
 
 ## Install
 
@@ -99,7 +117,7 @@ The proved build is for x86-64 Linux with AVX2.
 [Mac, ARM Linux and older PCs](docs/portable.md) have optional `-unproved` downloads.
 Unproved means this build lacks Rattle's compiler proof.
 For these files set `file` as in [Download and check](docs/portable.md#download-and-check), then run
-`gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.2.1 --signer-workflow BackendCat/aptlint/.github/workflows/unproved.yml`.
+`gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.3.0 --signer-workflow BackendCat/aptlint/.github/workflows/unproved.yml`.
 
 ### Proved build
 
@@ -109,10 +127,10 @@ The last line gives it a small index with the same mistake:
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.2.1/aptlint-0.2.1-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c aptlint-0.2.1-linux-x86_64.tar.gz.sha256 &&
-  tar -xf aptlint-0.2.1-linux-x86_64.tar.gz &&
-  cd aptlint-0.2.1-linux-x86_64 &&
+curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.3.0/aptlint-0.3.0-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c aptlint-0.3.0-linux-x86_64.tar.gz.sha256 &&
+  tar -xf aptlint-0.3.0-linux-x86_64.tar.gz &&
+  cd aptlint-0.3.0-linux-x86_64 &&
   ./aptlint - < examples/Packages
 ```
 
@@ -128,21 +146,22 @@ An index is copied from the control files...
 On Debian or Ubuntu, `./aptlint /var/lib/apt/lists/*_Packages` checks uncompressed indexes that APT has already fetched.
 If APT stores only `.lz4` copies, the pattern matches nothing. Use a plain, gzip or xz index from the repository instead. `sudo install aptlint /usr/local/bin/` puts it on your path.
 
-Whether GitHub built the archive from this repository: `gh attestation verify aptlint-0.2.1-linux-x86_64.tar.gz --repo BackendCat/aptlint`, in the folder where you began.
+Whether GitHub built the archive from this repository: `gh attestation verify aptlint-0.3.0-linux-x86_64.tar.gz --repo BackendCat/aptlint`, in the folder where you began.
 
 ## Use
 
 | Call | |
 |---|---|
-| `aptlint --staged ROOT` | Also check each package path and byte count in one complete local repository. |
+| `aptlint --staged --contents ROOT` | Checks paths, sizes and package contents against the indexes in a complete local repository. |
+| `aptlint --staged ROOT` | Checks the indexes, package paths and sizes without reading package contents. |
 | `aptlint FOLDER` | Checks every `Packages`, `Packages.gz` and `Packages.xz` in the folder and below. |
 | `aptlint FILE...` | Checks these files. |
 | `make-index \| aptlint -` | Checks what comes from a pipe. Without `set -o pipefail`, nobody notices if `make-index` breaks off. |
 
 | Status | |
 |---|---|
-| 0 | No problem found in the indexes checked. |
-| 1 | Something is wrong. It is on standard error, with its line. |
+| 0 | The requested checks passed. |
+| 1 | An index or package failed a check, a package could not be read, or no packages were found. |
 | 2 | An index could not be read, or the call is wrong. |
 
 Publish only after 0.
@@ -151,15 +170,16 @@ Publish only after 0.
 
 ```bash
 reprepro -b /srv/staging includedeb stable new.deb &&
-aptlint --staged /srv/staging &&
+aptlint --staged --contents /srv/staging &&
 rsync -a /srv/staging/pool server:/srv/repository/ &&
 rsync -a /srv/staging/dists server:/srv/repository/
 ```
 
 Give `--staged` the directory containing both `dists` and `pool`, or the root of a flat repository.
 For aptly, use the public prefix, such as `~/.aptly/public/private`. For Pages, check the tree you will upload.
-A deb missing after concurrent publication can leave an index that looks fine by itself.
-The error points to its `Filename` line. Restore the file or regenerate the index.
+
+With `--contents`, aptlint reads the file for each valid record. At least one of `SHA256` and `SHA512`
+is required. If both are present, both must match. A repeated path is read again.
 
 Freeze the tree from the start of the check through upload. There is no lock or snapshot.
 A file can disappear after it was checked and the run can still return 0.
@@ -196,11 +216,12 @@ The decision from the totals and the final warning text are proved. Tests cover 
 ## Limits
 
 - On one Linux builder, Debian trixie main for amd64 (68,829 packages, 57 MB) took 0.21 seconds and 116 MiB as text or 0.69 seconds and 121 MiB as `.xz`.
-- By default it reads indexes only. Even with `--staged` it checks file metadata only.
-  It cannot detect a same-size swap, an old `Release` file, a broken URL or a failed upload.
+- Only `--staged --contents` detects a same-size swap. It does not compare `SHA1` or `MD5sum` with the file.
+  An old `Release` file, a broken URL or a failed upload can still pass.
   Test a download from the published site separately.
 - A `Packages.gz` or `.xz` that unpacks to more than 512 MiB is refused with status 2. Earlier versions could use several gigabytes of memory on a small compressed file.
-- `Packages.bz2`, `.zst`, `.lzma` and `.lz4` aren't read, and nothing is said about them beside a `Packages`.
+- `Packages.bz2`, `.zst`, `.lzma` and `.lz4` give status 2 with `--contents`, even beside a readable copy.
+  Without it, they are ignored beside a readable copy.
 - An empty `Depends:` and names of missing packages can pass. Check [capital letters in package names and unusually long fields](docs/faults.md) separately.
   A name or version of 65,535 bytes can stop APT 2.8 and 3.0 even if the index passes.
 - An index of 76 MB takes 0.2 seconds and 150 MB of memory on a laptop, and 0.7 seconds as `.xz`.
@@ -216,6 +237,6 @@ Did it find something, or miss something? [Tell us](https://github.com/BackendCa
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The licences of Rattle's parts in the program are in the archive of each release.
+MIT, see [LICENSE](LICENSE). Each archive includes the licences for Rattle, passhash and the RustCrypto SHA-2 port.
 
 AI agents (Claude and Codex) wrote the code, the proofs and the texts. [docs/guarantees.md](docs/guarantees.md) says what is proved, what is tested and what is trusted.

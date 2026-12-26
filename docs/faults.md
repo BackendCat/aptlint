@@ -114,8 +114,8 @@ A matching length cannot tell you whether the bytes have changed.
 Aptly users can run this after publishing to a private folder and before
 making it public. For an index alone, omit `--staged`.
 
-Six faults in the publication trials still passed. Replacing a package
-with different bytes of the same length passed in each of five layouts
-(flat dpkg-scanpackages, apt-ftparchive, reprepro, an aptly snapshot and
-Pages). Deleting the Pages Release file also passed. Check digests and
-Release separately. Keep writers off the tree until the upload finishes.
+Run `aptlint --staged --contents ROOT` to catch a replacement of the same length.
+Status 1 means the file could not be read or did not match the index, or another
+check failed. Restore the intended package or rebuild the indexes from the
+intended pool. A stale SHA1 or MD5sum still makes APT refuse a download.
+Check Release separately. Keep writers off the tree until the upload finishes.

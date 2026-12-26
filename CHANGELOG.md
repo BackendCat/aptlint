@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 - 2026-12-26
+
+- Run `aptlint --staged --contents ROOT` before signing to catch a wrong package
+  even when its size matches. It checks every SHA256 and SHA512 in each record.
+  A mismatch or an unreadable package gives status 1.
+- With `--contents`, an unsupported `Packages.bz2`, `.lz4`, `.lzma` or `.zst`
+  gives status 2 even beside a readable copy. Existing calls keep their behaviour.
+- Rattle callers need the [passhash override](docs/library.md#using-it) in their root module.
+
 ## 0.2.1 - 2026-12-26
 
 - Check files and sizes in a staged repository with `--staged ROOT`.

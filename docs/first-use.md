@@ -1,6 +1,6 @@
 # Check a mirror index before copying it
 
-This caller uses the public aptlint tag `v0.2.1`. This mirror also wants Package first. After a successful parse, field reports byte lengths relative to the supplied slice of roles. Use get on the original bytes so the checked caller need not supply a proof for direct indexing. Keep the parse error and its byte offset if the operator needs a diagnostic.
+This caller uses the public aptlint tag `v0.3.0`. This mirror also wants Package first. After a successful parse, field reports byte lengths relative to the supplied slice of roles. Use get on the original bytes so the checked caller need not supply a proof for direct indexing. Keep the parse error and its byte offset if the operator needs a diagnostic.
 
 Start in an empty directory on x86-64 Linux with AVX2. Use Bash, Git, GCC, Python 3, curl,
 GNU tar, zstd, sha256sum and Bazelisk installed as `bazel`. The compiler
@@ -30,7 +30,15 @@ bazel_dep(name = "aptlint")
 git_override(
     module_name = "aptlint",
     remote = "https://github.com/BackendCat/aptlint.git",
-    tag = "v0.2.1",
+    tag = "v0.3.0",
+)
+
+# The root module supplies the override for aptlint's CLI dependency too.
+bazel_dep(name = "passhash")
+git_override(
+    module_name = "passhash",
+    remote = "https://github.com/BackendCat/passhash.git",
+    commit = "6b1ea952a0d8c188460449b521560f891eab5dfa",
 )
 
 bazel_dep(name = "rattle")
