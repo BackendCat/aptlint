@@ -1,78 +1,174 @@
+//! The program. It finds the indexes, unpacks them, and says what is wrong with them.
+
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
 
+mod checksums;
+mod find;
+mod gzip;
 mod packages;
+mod text;
+mod unpack;
+mod xz;
 
-use std::io::Read;
+use find::Index;
+use std::ffi::OsString;
+use std::io::{Read, Write};
 use std::process::exit;
+use text::shown;
+
+const VERSION: &str = "0.1.0";
+
+const HELP: &str = "\
+Checks the Packages indexes of an apt repository before you sign and publish it.
+
+usage: stanza PATH...
+
+PATH is the folder of a repository, where every Packages, Packages.gz and Packages.xz is found and checked,
+or one such file, or - for standard input.
+
+Status: 0  Every index can be published.
+        1  Something in an index is wrong. Each problem is on standard error with its line.
+        2  An index could not be read, or the call is wrong.
+Do not publish after 1 or 2, or if the program ends in any other way.
+";
+
+/// More problems than this in one index are only counted.
+const MOST_SHOWN: usize = 20;
+
+struct Totals {
+    indexes: usize,
+    packages: usize,
+    problems: usize,
+    unread: usize,
+}
 
 fn main() {
-    let mut bytes = Vec::with_capacity(65536);
-    if std::io::stdin().read_to_end(&mut bytes).is_err() {
-        eprintln!("{}: read failed. Check the input and try again.", label());
+    let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if arguments.is_empty() {
+        eprint!("{}", HELP);
         exit(2);
     }
-
-    let (roles, at, reason) = stanza::read(&bytes);
-    if reason != 0 {
-        report(&bytes, at, reason, repair(reason));
-    }
-    packages::check(&bytes, &roles);
-}
-
-fn label() -> String {
-    std::env::args().nth(1).unwrap_or_else(|| String::from("-"))
-}
-
-fn repair(reason: u8) -> &'static str {
-    match reason {
-        8 => "continuation without a field. Add a header or remove the indentation",
-        9 => "empty field. Supply a value or remove the field",
-        10 => "invalid field start. Use a printable ASCII name without leading # or -",
-        11 => "invalid name or missing colon. Put Name: on this line or indent the continuation",
-        12 => "whitespace-only line. Remove the spaces or use an indented dot",
-        13 => "control byte in value. Use LF line endings and remove control bytes",
-        14 => "repeated field name. Merge the values or separate the records",
-        15 => "invalid UTF-8. Re-encode the index",
-        _ => "unrecognized error. Rebuild the checker",
-    }
-}
-
-fn reject(bytes: &[u8], at: usize, message: &str) -> ! {
-    report(bytes, at, 0, message)
-}
-
-fn report(bytes: &[u8], at: usize, reason: u8, message: &str) -> ! {
-    let line = stanza::line(bytes, at, reason);
-    let mut remaining = line - 1;
-    let mut start = 0;
-    let mut package = "?";
-    for i in 0..at {
-        if bytes[i] != b'\n' { continue; }
-        if remaining == 0 { break; }
-        remaining -= 1;
-        if start == i { package = "?"; }
-        if i - start >= 8 && bytes[start..start + 8].eq_ignore_ascii_case(b"Package:") {
-            package = package_name(&bytes[start + 8..i]);
+    for argument in &arguments {
+        let word = argument.as_os_str().as_bytes();
+        if word == b"--help" || word == b"-h" {
+            say(HELP);
+            exit(0);
         }
-        start = i + 1;
-    }
-    if start < bytes.len() && bytes[start] != b'\n' {
-        let mut end = start;
-        while end < bytes.len() && bytes[end] != b'\n' { end += 1; }
-        if end - start >= 8 && bytes[start..start + 8].eq_ignore_ascii_case(b"Package:") {
-            package = package_name(&bytes[start + 8..end]);
+        if word == b"--version" {
+            say(&format!("stanza {}\n", VERSION));
+            exit(0);
+        }
+        if word.is_empty() || (word[0] == b'-' && word != b"-") {
+            eprintln!("stanza: there is no option {}. For a file of this name, write ./ in front of it.", shown(word));
+            exit(2);
         }
     }
-    eprintln!("{}:{}: package {}: {}", label(), line, package, message);
-    exit(1);
+
+    let mut totals = Totals { indexes: 0, packages: 0, problems: 0, unread: 0 };
+    let mut found = Vec::new();
+    for argument in &arguments {
+        if argument.as_os_str().as_bytes() == b"-" {
+            standard_input(&mut totals);
+        } else if let Err(message) = find::add(argument, &mut found) {
+            eprintln!("{}", message);
+            totals.unread += 1;
+        }
+    }
+    for index in &found { check(index, &mut totals); }
+
+    if totals.unread > 0 {
+        eprintln!("stanza: {} could not be checked. Do not publish this.", counted(totals.unread, "path"));
+        exit(2);
+    }
+    if totals.problems > 0 {
+        eprintln!("stanza: {}. Do not publish this.", counted(totals.problems, "problem"));
+        eprintln!("An index is copied from the control files in the .deb files. Repair the package, then make the index again.");
+        exit(1);
+    }
+    if totals.packages == 0 {
+        eprintln!("stanza: there is no package in what was checked. Did the program that makes the index fail?");
+        eprintln!("If this one has to be empty, check the whole repository in one call.");
+        exit(1);
+    }
 }
 
-fn package_name(value: &[u8]) -> &str {
-    let name = value.trim_ascii();
-    if name.is_empty() || name.len() > 128 { return "?"; }
-    for &b in name {
-        if !(33..=126).contains(&b) { return "?"; }
+/// Nothing depends on this text, so a full or closed output is no error.
+fn say(text: &str) {
+    let _ = std::io::stdout().write_all(text.as_bytes());
+}
+
+fn counted(number: usize, what: &str) -> String {
+    if number == 1 { format!("1 {}", what) } else { format!("{} {}s", number, what) }
+}
+
+fn standard_input(totals: &mut Totals) {
+    let mut packed = Vec::with_capacity(1 << 16);
+    if std::io::stdin().read_to_end(&mut packed).is_err() {
+        eprintln!("standard input: reading failed");
+        totals.unread += 1;
+        return;
     }
-    str::from_utf8(name).unwrap_or("?")
+    match unpack::any(packed) {
+        Ok(bytes) => {
+            let packages = examine("standard input", &bytes, totals);
+            say(&format!("standard input: {}\n", counted(packages, "package")));
+        }
+        Err(message) => {
+            eprintln!("standard input: {}", message);
+            totals.unread += 1;
+        }
+    }
+}
+
+/// The first form of the index is checked, and the others have to be the same.
+fn check(index: &Index, totals: &mut Totals) {
+    let mut first: Option<(String, Vec<u8>)> = None;
+    let mut others = String::new();
+    let mut packages = 0;
+    for path in &index.files {
+        let name = shown(path.as_os_str().as_bytes());
+        let bytes = match unpack::file(path) {
+            Ok(bytes) => bytes,
+            Err(message) => {
+                eprintln!("{}: {}", name, message);
+                totals.unread += 1;
+                continue;
+            }
+        };
+        match &first {
+            None => {
+                packages = examine(&name, &bytes, totals);
+                first = Some((name, bytes));
+            }
+            Some((checked, content)) => {
+                if *content == bytes {
+                    others.push_str(if others.is_empty() { ", the same in " } else { " and " });
+                    others.push_str(&name[name.rfind('/').map_or(0, |i| i + 1)..]);
+                } else {
+                    eprintln!("{}: this is not what {} holds. APT takes either one. Make both again.", name, checked);
+                    totals.problems += 1;
+                }
+            }
+        }
+    }
+    if let Some((name, _)) = &first {
+        say(&format!("{}: {}{}\n", name, counted(packages, "package"), others));
+    }
+}
+
+fn examine(name: &str, bytes: &[u8], totals: &mut Totals) -> usize {
+    totals.indexes += 1;
+    let (packages, problems) = packages::check(bytes);
+    for problem in problems.iter().take(MOST_SHOWN) {
+        let line = stanza::line(bytes, problem.at);
+        eprintln!("{}:{}: package {}: {}", name, line, text::package_at(bytes, problem.at), problem.message);
+        if problem.quote { eprintln!("    {}", text::line_at(bytes, problem.at)); }
+    }
+    if problems.len() > MOST_SHOWN {
+        eprintln!("{}: and {} more", name, problems.len() - MOST_SHOWN);
+    }
+    totals.packages += packages;
+    totals.problems += problems.len();
+    packages
 }

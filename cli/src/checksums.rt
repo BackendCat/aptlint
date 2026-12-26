@@ -1,0 +1,49 @@
+//! CRC-32 and CRC-64 as gzip and xz use them, eight bytes at a time.
+
+/// The polynomials, with the lowest power in the highest bit: RFC 1952, section 8, and ECMA-182.
+const CRC32: u64 = 0xEDB88320;
+const CRC64: u64 = 0xC96C5795D7870F42;
+
+pub struct Crc {
+    /// `tables[k][b]` is the remainder of the byte `b` with `k` zero bytes behind it.
+    tables: Vec<[u64; 256]>,
+    ones: u64,
+}
+
+impl Crc {
+    pub fn of_32() -> Crc { Crc { tables: tables(CRC32), ones: 0xFFFFFFFF } }
+    pub fn of_64() -> Crc { Crc { tables: tables(CRC64), ones: u64::MAX } }
+
+    pub fn sum(&self, bytes: &[u8]) -> u64 {
+        let t = &self.tables;
+        let mut crc = self.ones;
+        let mut blocks = bytes.chunks_exact(8);
+        for block in &mut blocks {
+            let mut word = 0u64;
+            for i in 0..8 { word |= (block[i] as u64) << (8 * i); }
+            let x = crc ^ word;
+            crc = t[7][(x & 255) as usize] ^ t[6][(x >> 8 & 255) as usize]
+                ^ t[5][(x >> 16 & 255) as usize] ^ t[4][(x >> 24 & 255) as usize]
+                ^ t[3][(x >> 32 & 255) as usize] ^ t[2][(x >> 40 & 255) as usize]
+                ^ t[1][(x >> 48 & 255) as usize] ^ t[0][(x >> 56) as usize];
+        }
+        for &b in blocks.remainder() { crc = t[0][((crc ^ b as u64) & 255) as usize] ^ (crc >> 8); }
+        crc ^ self.ones
+    }
+}
+
+fn tables(polynomial: u64) -> Vec<[u64; 256]> {
+    let mut tables = vec![[0u64; 256]; 8];
+    for b in 0..256usize {
+        let mut x = b as u64;
+        for _ in 0..8 { x = if x & 1 == 1 { (x >> 1) ^ polynomial } else { x >> 1 }; }
+        tables[0][b] = x;
+    }
+    for k in 1..8 {
+        for b in 0..256usize {
+            let x = tables[k - 1][b];
+            tables[k][b] = tables[0][(x & 255) as usize] ^ (x >> 8);
+        }
+    }
+    tables
+}

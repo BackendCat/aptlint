@@ -1,0 +1,86 @@
+//! The indexes that a path stands for.
+
+use crate::text::shown;
+use std::ffi::{OsStr, OsString};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// One index in the forms it is there in, such as `Packages` and `Packages.gz`.
+pub struct Index {
+    /// The path without `.gz` and `.xz`.
+    stem: Vec<u8>,
+    pub files: Vec<PathBuf>,
+}
+
+/// The kinds of compression that APT knows and this program can't read.
+const UNREADABLE: [&[u8]; 4] = [b".bz2", b".zst", b".lzma", b".lz4"];
+
+pub fn add(argument: &OsString, found: &mut Vec<Index>) -> Result<(), String> {
+    let path = PathBuf::from(argument.clone());
+    let failed = |error: std::io::Error| format!("{}: {}", shown(argument.as_os_str().as_bytes()), error);
+    let status = fs::metadata(&path).map_err(failed)?;
+    if !status.is_dir() {
+        put(path, found);
+        return Ok(());
+    }
+
+    let before = found.len();
+    // Links can lead in circles and to the same folder twice.
+    let mut visited: Vec<PathBuf> = Vec::new();
+    let mut waiting = vec![path];
+    while let Some(folder) = waiting.pop() {
+        let failed = |error: std::io::Error| format!("{}: {}", shown(folder.as_os_str().as_bytes()), error);
+        let real = fs::canonicalize(&folder).map_err(failed)?;
+        if visited.contains(&real) { continue; }
+        visited.push(real);
+
+        let mut names: Vec<Vec<u8>> = Vec::new();
+        for entry in fs::read_dir(&folder).map_err(failed)? {
+            names.push(entry.map_err(failed)?.file_name().as_os_str().as_bytes().to_vec());
+        }
+        names.sort();
+        let (mut readable, mut unreadable) = (false, None);
+        let mut below = Vec::new();
+        for name in &names {
+            let path = folder.join(OsStr::from_bytes(name));
+            // A link to nothing is an error only if it has the name of an index.
+            let is_index = name == b"Packages" || name == b"Packages.gz" || name == b"Packages.xz";
+            let status = match fs::metadata(&path) {
+                Ok(status) => status,
+                Err(error) if is_index => return Err(format!("{}: {}", shown(path.as_os_str().as_bytes()), error)),
+                Err(_) => continue,
+            };
+            if status.is_dir() {
+                below.push(path);
+            } else if is_index {
+                readable = true;
+                put(path, found);
+            } else if name.starts_with(b"Packages") && UNREADABLE.contains(&&name[8..]) {
+                unreadable = Some(path);
+            }
+        }
+        if let (false, Some(path)) = (readable, unreadable) {
+            return Err(format!(
+                "{}: this kind of compression can't be read here. Unpack it and check Packages itself",
+                shown(path.as_os_str().as_bytes())
+            ));
+        }
+        while let Some(path) = below.pop() { waiting.push(path); }
+    }
+    if found.len() == before {
+        return Err(format!("{}: there is no Packages file in this folder or below it", shown(argument.as_os_str().as_bytes())));
+    }
+    Ok(())
+}
+
+fn put(path: PathBuf, found: &mut Vec<Index>) {
+    let whole = path.as_os_str().as_bytes();
+    let stem = whole.strip_suffix(b".gz").or_else(|| whole.strip_suffix(b".xz")).unwrap_or(whole).to_vec();
+    for index in found.iter_mut() {
+        if index.stem == stem {
+            if !index.files.contains(&path) { index.files.push(path); }
+            return;
+        }
+    }
+    found.push(Index { stem, files: vec![path] });
+}

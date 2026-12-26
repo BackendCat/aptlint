@@ -1,5 +1,5 @@
 from RattleGenerated.Prelude use
-    List, [], ℕ, Option, None, Some, refl, length, ◌<◌, ◌≡◌, ◌∷◌, ◌++◌, ◌+◌, inl, inr, Bool, ltb, true, false
+    List, [], ℕ, Option, None, Some, refl, length, ◌<◌, ◌≡◌, ◌∷◌, ◌++◌, ◌+◌, inl, inr, ◌⊎◌, Bool, ltb, true, false
 from Rattle.stanza.specs use
     Key, Lines, Reading, Verdict, walk, next, finish, locate, syntax, repeat_at, empty, Output
 from std.List use append_assoc, append-nil
@@ -119,3 +119,32 @@ first_stop p (b ∷ bs) acc =
           ([], grind only (bad, append-nil acc), (grind only bad, grind only bad))
     ] in
   step (ltb r 7) refl
+
+next_small : (p b : ℕ) → next p b < 12
+next_small p b = grind
+
+finish_small : (p : ℕ) → finish p < 12
+finish_small p = grind
+
+walk_small : (p : ℕ) (acc xs : Key) → (walk p acc xs).1 < 12
+walk_small p acc [] = finish_small p
+walk_small p acc (b ∷ bs) =
+  grind (next_small p b, walk_small (next p b) (acc ++ [ next p b ]) bs)
+
+walk_code : (p : ℕ) (acc xs : Key) → ((walk p acc xs).1 ≡ 0) ⊎ (6 < (walk p acc xs).1)
+walk_code p acc [] = grind
+walk_code p acc (b ∷ bs) =
+  grind (walk_code (next p b) (acc ++ [ next p b ]) bs)
+
+syntax_code : (xs : Key) → ((syntax xs).1 ≡ 0) ⊎ ((6 < (syntax xs).1) × ((syntax xs).1 < 14))
+syntax_code xs = split (repeat_at xs 0 empty [] (walk 0 [] xs).0) refl where
+  split : (dup : Option ℕ) → repeat_at xs 0 empty [] (walk 0 [] xs).0 ≡ dup
+    → ((syntax xs).1 ≡ 0) ⊎ ((6 < (syntax xs).1) × ((syntax xs).1 < 14))
+  split None e = grind (e, walk_code 0 [] xs, walk_small 0 [] xs)
+  split (Some i) e = grind (e)
+
+-- Every refusal has one of the numbers that Fault names.
+pub codes : (xs : Key) (out : Key × ℕ × ℕ) → Verdict xs out
+  → (out.2 ≡ 0) ⊎ ((6 < out.2) × (out.2 < 14))
+codes xs out (_, inl (_, e)) = grind (syntax_code xs, e)
+codes xs out (_, inr (i, _, _, _, e)) = grind (syntax_code xs, e)

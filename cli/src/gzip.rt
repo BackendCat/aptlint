@@ -1,0 +1,71 @@
+//! gzip, RFC 1952. Rattle's own proved example of zlib does the deflate stream.
+
+use crate::checksums::Crc;
+use common::Error;
+use inflate::inflate;
+
+const DAMAGED: &str = "this gzip file is damaged or cut off. Make it again";
+
+/// Deflate never makes more than this many bytes of one, so an estimate above it is wrong.
+const MOST_GROWTH: usize = 1032;
+
+pub fn begins(packed: &[u8]) -> bool {
+    packed.len() >= 2 && packed[0] == 0x1f && packed[1] == 0x8b
+}
+
+pub fn unpack(packed: &[u8]) -> Result<Vec<u8>, String> {
+    let crc = Crc::of_32();
+    let mut content = Vec::new();
+    let mut rest = packed;
+    loop {
+        let Some((member, after)) = member(rest, &crc) else { return Err(String::from(DAMAGED)) };
+        if content.is_empty() { content = member; } else { content.extend_from_slice(&member); }
+        rest = after;
+        // Some publishers fill the file up with zeros, and gzip and APT take that.
+        if rest.iter().all(|&b| b == 0) { return Ok(content); }
+    }
+}
+
+/// The content of the member that `packed` begins with, and what is behind it.
+fn member<'a>(packed: &'a [u8], crc: &Crc) -> Option<(Vec<u8>, &'a [u8])> {
+    if !begins(packed) || packed.len() < 18 || packed[2] != 8 { return None; }
+    let flags = packed[3];
+    if flags & 0xe0 != 0 { return None; }
+    let mut at = 10;
+    if flags & 4 != 0 { at += 2 + *packed.get(at)? as usize + 256 * *packed.get(at + 1)? as usize; }
+    // A name and a comment, each up to a zero.
+    for flag in [8u8, 16] {
+        if flags & flag != 0 {
+            while *packed.get(at)? != 0 { at += 1; }
+            at += 1;
+        }
+    }
+    if flags & 2 != 0 { at += 2; }
+    let body = packed.get(at..)?;
+
+    // The end of the file says how long the last member is. For any other this is a guess.
+    let guess = little(&packed[packed.len() - 4..]) as usize;
+    let most = body.len().saturating_mul(MOST_GROWTH).saturating_add(64);
+    let mut room = guess.max(body.len().saturating_mul(3)).clamp(64, most);
+    loop {
+        let mut content = vec![0u8; room];
+        match inflate(body, &mut content) {
+            Ok((written, read)) => {
+                let trailer = body.get(read..read + 8)?;
+                content.truncate(written);
+                if little(&trailer[..4]) != crc.sum(&content) || little(&trailer[4..]) != written as u64 & 0xFFFFFFFF {
+                    return None;
+                }
+                return Some((content, &body[read + 8..]));
+            }
+            Err(Error::TooSmall) if room < most => room = room.saturating_mul(4).min(most),
+            Err(_) => return None,
+        }
+    }
+}
+
+fn little(bytes: &[u8]) -> u64 {
+    let mut number = 0;
+    for i in 0..bytes.len() { number |= (bytes[i] as u64) << (8 * i); }
+    number
+}

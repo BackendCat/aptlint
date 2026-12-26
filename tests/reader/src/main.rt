@@ -1,6 +1,9 @@
+//! Shows what the library makes of byte strings, for `tests/model.py`, and times it for `tests/speed.py`.
+
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
 
+use stanza::{Fault, field, line, read};
 use std::io::Read;
 use std::time::Instant;
 
@@ -9,35 +12,47 @@ fn main() {
     std::io::stdin().read_to_end(&mut bytes).unwrap();
     if std::env::args().len() == 1 {
         let start = Instant::now();
-        let (roles, at, code) = stanza::read(&bytes);
+        let roles = read(&bytes);
         let nanos = start.elapsed().as_nanos();
-        assert!(code == 0 && roles.len() == bytes.len() && at == bytes.len());
+        assert!(roles.is_ok_and(|roles| roles.len() == bytes.len()));
         println!("{}", nanos);
         return;
     }
 
-    // The model uses FF as an out-of-band delimiter.
+    // No example holds an FF.
     for item in bytes.split(|b| *b == 255) {
-        let (roles, at, code) = stanza::read(item);
-        if code == 0 {
-            let mut i = 0;
-            while i < roles.len() {
-                let (colon, width) = stanza::span(&roles[i..]);
-                if roles[i] == 0 {
-                    assert!(colon == 0 && width == 0);
-                    i += 1;
-                } else {
-                    assert!(roles[i] == 1 && colon > 0 && width > colon);
-                    assert!(item[i + colon] == b':' && !item[i..i + colon].contains(&b':'));
-                    assert!(roles[i + 1..i + width].iter().all(|&r| r > 1));
-                    i += width;
-                }
-            }
-            let mut trace = String::new();
-            for &role in &roles { trace.push((role + b'0') as char); }
-            println!("+{}", trace);
-        } else {
-            println!("-{} {} {}", stanza::line(item, at, code), at, code);
+        match read(item) {
+            Ok(roles) => show(item, &roles),
+            Err(refusal) => println!("-{} {}", line(item, refusal.at), number(refusal.fault)),
         }
+    }
+}
+
+fn show(item: &[u8], roles: &[u8]) {
+    let mut i = 0;
+    while i < roles.len() {
+        let Some(found) = field(&roles[i..]) else {
+            assert!(roles[i] == 0);
+            i += 1;
+            continue;
+        };
+        assert!(item[i + found.name] == b':' && !item[i..i + found.name].contains(&b':'));
+        assert!(roles[i + 1..i + found.whole].iter().all(|&r| r > 1));
+        i += found.whole;
+    }
+    let mut trace = String::new();
+    for &role in roles { trace.push((role + b'0') as char); }
+    println!("+{}", trace);
+}
+
+fn number(fault: Fault) -> u8 {
+    match fault {
+        Fault::NothingToContinue => 7,
+        Fault::BadStart => 8,
+        Fault::NoName => 9,
+        Fault::OnlyBlanks => 10,
+        Fault::ControlByte => 11,
+        Fault::Repeated => 12,
+        Fault::NotUtf8 => 13,
     }
 }

@@ -1,0 +1,55 @@
+//! Pieces of an index and names of files, made fit for a terminal.
+
+const MOST_LETTERS: usize = 72;
+
+/// Control bytes could change a terminal, so they become `?`.
+pub fn shown(bytes: &[u8]) -> String {
+    let mut out = String::new();
+    for letter in String::from_utf8_lossy(bytes).chars() {
+        out.push(if letter.is_control() { '?' } else { letter });
+    }
+    out
+}
+
+fn start_of_line(bytes: &[u8], at: usize) -> usize {
+    let mut start = at;
+    while start > 0 && bytes[start - 1] != b'\n' { start -= 1; }
+    start
+}
+
+fn end_of_line(bytes: &[u8], at: usize) -> usize {
+    let mut end = at;
+    while end < bytes.len() && bytes[end] != b'\n' { end += 1; }
+    end
+}
+
+pub fn line_at(bytes: &[u8], at: usize) -> String {
+    let line = &bytes[start_of_line(bytes, at)..end_of_line(bytes, at)];
+    let whole = shown(line);
+    if whole.chars().count() <= MOST_LETTERS { return whole; }
+    let mut cut: String = whole.chars().take(MOST_LETTERS).collect();
+    cut.push_str("...");
+    cut
+}
+
+/// The name in the record around `at`. The record may be broken, so this goes by lines alone.
+pub fn package_at(bytes: &[u8], at: usize) -> String {
+    let mut start = start_of_line(bytes, at);
+    while start > 0 {
+        let above = start_of_line(bytes, start - 1);
+        if above == start - 1 { break; }
+        start = above;
+    }
+    while start < bytes.len() {
+        let end = end_of_line(bytes, start);
+        // The line that `at` is on may be the empty one behind the record.
+        if end == start { break; }
+        let line = &bytes[start..end];
+        if line.len() > 8 && line[..8].eq_ignore_ascii_case(b"package:") {
+            let name = shown(line[8..].trim_ascii());
+            if !name.is_empty() && name.len() <= 200 { return name; }
+        }
+        start = end + 1;
+    }
+    String::from("without a name")
+}

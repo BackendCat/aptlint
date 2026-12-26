@@ -6,7 +6,8 @@ from RattleGenerated.Prelude use
 from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp
 from Rattle.std.specs.Collections.Hashed use Set, has
 from native.List use get_or
-from RattleGenerated.Prelude use Option, Some, None, not, ◌+◌, length
+from Rattle.stanza.types use Field, Fault, NothingToContinue, BadStart, NoName, OnlyBlanks, ControlByte, Repeated, NotUtf8
+from RattleGenerated.Prelude use Option, Some, None, not, ◌+◌, ◌-◌, length
 
 -- A role also says what can come next. Zero starts a fresh stanza.
 -- 0 empty line, 1 first letter of a name, 2 rest of the name, 3 colon or
@@ -103,6 +104,19 @@ Verdict bytes answer =
    ⊎ ((i : ℕ) × (¬ (IsUtf8 bytes)) × IsLongestValid bytes i × (i < length bytes) ×
      ((answer.1, answer.2) ≡ cond (ltb i (syntax bytes).0) (i, 13) (syntax bytes))))
 
+abbrev pub code : Fault → ℕ
+code NothingToContinue = 7
+code BadStart = 8
+code NoName = 9
+code OnlyBlanks = 10
+code ControlByte = 11
+code Repeated = 12
+code NotUtf8 = 13
+
+-- Where a refused file stops, and why.
+abbrev pub Stops : Key → ℕ → ℕ → Type 0
+Stops bytes at why = (roles : Key) × Verdict bytes (roles, at, why)
+
 -- A derivation consumes one byte and one role together. It cannot skip
 -- a line, or stop inside a name or behind indentation alone.
 abbrev pub Lines : ℕ → Key → Key → Type 0
@@ -114,16 +128,17 @@ Lines p (b ∷ bs) (r ∷ rs) = (r ≡ next p b) × (r < 7) × Lines r bs rs
 abbrev pub Reading : Key → Key → Type 0
 Reading bytes roles = Lines 0 bytes roles × IsUtf8 bytes × (repeat_at bytes 0 empty [] roles ≡ None)
 
-abbrev pub line_number : ℕ → ℕ → ℕ → Key → ℕ
-line_number at i line [] = line
-line_number at i line (b ∷ bs) =
-  cond (eqb i at) line (line_number at (i + 1) (cond (eqb b 10) (line + 1) line) bs)
+-- Line feeds among the first n bytes.
+abbrev pub breaks : ℕ → Key → ℕ
+breaks n [] = 0
+breaks n (b ∷ bs) = cond (eqb n 0) 0 (cond (eqb b 10) 1 0 + breaks (n - 1) bs)
 
--- Length of the name and total byte count of one field, starting at
--- its first byte. The exclusive end precedes the next field or separator.
-abbrev pub span : ℕ → ℕ → Key → ℕ × ℕ
-span colon i [] = (colon, i)
-span colon i (r ∷ rs) =
-  cond (eqb i 0)
-    (cond (eqb r 1) (span 1 1 rs) (0, 0))
-    (cond (ltb r 2) (colon, i) (span (cond (eqb r 2) (i + 1) colon) (i + 1) rs))
+-- How many elements in a row have p, from the front.
+abbrev pub run : (ℕ → Bool) → Key → ℕ
+run p [] = 0
+run p (x ∷ xs) = cond (p x) (1 + run p xs) 0
+
+abbrev pub field : Key → Option Field
+field [] = None
+field (r ∷ rs) =
+  cond (eqb r 1) (Some (record { name = 1 + run (λ x. eqb x 2) rs; whole = 1 + run (λ x. leb 2 x) rs })) None

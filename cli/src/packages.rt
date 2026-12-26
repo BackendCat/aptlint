@@ -1,134 +1,172 @@
-use std::collections::HashMap;
-use crate::reject;
+//! What a record needs beyond its form, so that APT can offer the package and fetch it.
 
+use stanza::{Fault, Refusal};
+use std::collections::HashMap;
+
+pub struct Problem {
+    /// The byte that the line is counted for.
+    pub at: usize,
+    pub message: String,
+    /// Whether the line itself helps to understand it.
+    pub quote: bool,
+}
+
+#[derive(Clone, Copy)]
 struct Record<'a> {
     package: &'a [u8],
     version: &'a [u8],
-    arch: &'a [u8],
-    filename: bool,
-    size: bool,
-    digest: bool,
+    architecture: &'a [u8],
+    has_filename: bool,
+    has_size: bool,
+    has_digest: bool,
 }
 
-struct Field<'a> {
-    name: &'a [u8],
-    value: &'a [u8],
-    end: usize,
-}
+const EMPTY: Record<'static> = Record {
+    package: b"", version: b"", architecture: b"", has_filename: false, has_size: false, has_digest: false,
+};
 
-pub fn check(bytes: &[u8], roles: &[u8]) {
-    let mut seen: HashMap<Vec<u8>, (usize, usize)> = HashMap::new();
-    let mut i = 0;
-    while i < roles.len() {
-        if roles[i] == 0 {
-            i += 1;
+/// How many records there are, and what is wrong. A broken line ends the reading, so then it is the only problem.
+pub fn check(bytes: &[u8]) -> (usize, Vec<Problem>) {
+    let roles = match stanza::read(bytes) {
+        Ok(roles) => roles,
+        Err(refusal) => return (0, vec![explain(bytes, refusal)]),
+    };
+
+    let mut problems = Vec::new();
+    let mut seen: HashMap<Vec<u8>, usize> = HashMap::new();
+    let mut records = 0;
+    let mut at = 0;
+    while at < bytes.len() {
+        if roles[at] == 0 {
+            at += 1;
             continue;
         }
-        let start = i;
-        let mut record = Record {
-            package: b"", version: b"", arch: b"",
-            filename: false, size: false, digest: false,
-        };
-        while i < roles.len() && roles[i] != 0 {
-            let field = field_at(bytes, roles, i);
-            if i == start && !field.name.eq_ignore_ascii_case(b"Package") {
-                reject(bytes, i, "start each record with Package");
+        let start = at;
+        let mut record = EMPTY;
+        while let Some(field) = stanza::field(&roles[at..]) {
+            let name = &bytes[at..at + field.name];
+            let value = trimmed(&bytes[at + field.name + 1..at + field.whole]);
+            if let Some(message) = examine(&mut record, name, value) {
+                problems.push(Problem { at, message, quote: true });
             }
-            if let Some(message) = examine(&mut record, field.name, field.value) {
-                reject(bytes, i, message);
-            }
-            i = field.end;
+            at += field.whole;
         }
+        records += 1;
 
-        if record.version.is_empty() { reject(bytes, start, "add Version"); }
-        if record.arch.is_empty() { reject(bytes, start, "add Architecture"); }
-        if !record.filename { reject(bytes, start, "add Filename"); }
-        if !record.size { reject(bytes, start, "add Size in bytes"); }
-        if !record.digest { reject(bytes, start, "add SHA256 or SHA512"); }
+        let mut lacks = |is_there: bool, message: &str| {
+            if !is_there { problems.push(Problem { at: start, message: String::from(message), quote: false }); }
+        };
+        lacks(!record.package.is_empty(), "a record without Package. APT can't read the index at all");
+        lacks(!record.version.is_empty(), "no Version. APT can't offer the package");
+        lacks(!record.architecture.is_empty(), "no Architecture");
+        lacks(record.has_filename, "no Filename. APT can't fetch the package");
+        lacks(record.has_size, "no Size. APT can't fetch the package");
+        lacks(record.has_digest, "neither SHA256 nor SHA512. APT refuses to fetch a package without one of them");
 
-        let mut key = record.package.to_vec();
+        let mut key = Vec::with_capacity(record.package.len() + record.version.len() + record.architecture.len() + 2);
+        key.extend_from_slice(record.package);
         key.push(0);
         key.extend_from_slice(record.version);
         key.push(0);
-        key.extend_from_slice(record.arch);
-        if let Some((old, end)) = seen.insert(key, (start, i)) {
-            if bytes[old..end] != bytes[start..i]
-                && fields(bytes, roles, old, end) != fields(bytes, roles, start, i)
-            {
-                reject(bytes, start, "same Package, Version and Architecture with different fields. Publish one record or change Version");
+        key.extend_from_slice(record.architecture);
+        if let Some(earlier) = seen.insert(key, start) {
+            if let Some(name) = difference(bytes, &roles, earlier, start) {
+                problems.push(Problem {
+                    at: start,
+                    message: format!(
+                        "this version stands in line {} already, with another {}. Remove one, or give the new one a new version",
+                        stanza::line(bytes, earlier), name
+                    ),
+                    quote: false,
+                });
             }
         }
     }
+    (records, problems)
 }
 
-fn field_at<'a>(bytes: &'a [u8], roles: &[u8], start: usize) -> Field<'a> {
-    let (name_len, width) = stanza::span(&roles[start..]);
-    let colon = start + name_len;
-    let end = start + width;
-
-    let name = &bytes[start..colon];
-    // Keep an initial LF. Even an empty first line folds a scalar.
-    let mut left = colon + 1;
-    let mut right = end;
-    if bytes[right - 1] == b'\n' { right -= 1; }
-    while left < right && (bytes[left] == b' ' || bytes[left] == b'\t') { left += 1; }
-    while right > left && (bytes[right - 1] == b' ' || bytes[right - 1] == b'\t') { right -= 1; }
-    let value = &bytes[left..right];
-    Field { name, value, end }
+fn explain(bytes: &[u8], refusal: Refusal) -> Problem {
+    let Refusal { at, fault } = refusal;
+    let message = match fault {
+        Fault::NothingToContinue => String::from("this line is indented, but no field stands above it that it could go on with"),
+        Fault::BadStart => String::from(
+            "no field can begin like this. If the line belongs to the text above it, put a space in front of it. If not, delete it",
+        ),
+        Fault::NoName => String::from(
+            "this line has no `Name:`, so APT can lose the field below it. If it belongs to the text above it, put a space in front of it",
+        ),
+        Fault::OnlyBlanks => String::from(
+            "this line has only blanks, and some programs end the package here. For an empty line in a description, write a space and a dot",
+        ),
+        Fault::ControlByte if bytes[at] == b'\r' => String::from(
+            "this line ends as on Windows, with a carriage return. Convert the file that it came from, as with dos2unix",
+        ),
+        Fault::ControlByte => format!("the control byte {} stands in this line. Delete it", bytes[at]),
+        Fault::Repeated => String::from("this field stands twice in the record, and programs disagree on which one counts. Keep one"),
+        Fault::NotUtf8 => String::from("a letter in this line is not UTF-8, and Python programs that use APT stop there. Convert the text to UTF-8"),
+    };
+    Problem { at, message, quote: true }
 }
 
-fn fields<'a>(bytes: &'a [u8], roles: &[u8], start: usize, end: usize) -> HashMap<Vec<u8>, &'a [u8]> {
-    let mut map = HashMap::new();
-    let mut i = start;
-    while i < end {
-        let field = field_at(bytes, roles, i);
-        let mut key = Vec::new();
-        for &b in field.name { key.push(b.to_ascii_lowercase()); }
-        map.insert(key, field.value);
-        i = field.end;
-    }
-    map
+/// Without blanks around it, but with the line feed of a first line that is empty.
+fn trimmed(raw: &[u8]) -> &[u8] {
+    let blank = |b: u8| b == b' ' || b == b'\t';
+    let mut from = 0;
+    let mut to = raw.len();
+    if to > 0 && raw[to - 1] == b'\n' { to -= 1; }
+    while from < to && blank(raw[from]) { from += 1; }
+    while to > from && blank(raw[to - 1]) { to -= 1; }
+    &raw[from..to]
 }
 
-fn examine<'a>(record: &mut Record<'a>, name: &[u8], value: &'a [u8]) -> Option<&'static str> {
-    if name.eq_ignore_ascii_case(b"Package") {
-        record.package = value;
-    } else if name.eq_ignore_ascii_case(b"Version") {
-        record.version = value;
-    } else if name.eq_ignore_ascii_case(b"Architecture") {
-        record.arch = value;
-    } else if name.eq_ignore_ascii_case(b"Filename") {
-        record.filename = true;
-    } else if name.eq_ignore_ascii_case(b"Size") {
-        if value[0] == b'0' || !number(value) {
-            return Some("write Size as a positive byte count without leading zeroes (up to 64 bits)");
+fn examine<'a>(record: &mut Record<'a>, name: &[u8], value: &'a [u8]) -> Option<String> {
+    let is = |other: &[u8]| name.eq_ignore_ascii_case(other);
+    // The first letter and the length leave few names to compare.
+    match (name[0] | 32, name.len()) {
+        (b'p', 7) if is(b"Package") => {
+            record.package = value;
+            one_word(value, "Package")
         }
-        record.size = true;
-    } else if name.eq_ignore_ascii_case(b"Installed-Size") {
-        if !number(value) { return Some("write Installed-Size as a decimal KiB count (up to 64 bits)"); }
-    } else if name.eq_ignore_ascii_case(b"SHA256") {
-        if !digest(value, 64) { return Some("write 64 lower-case hex digits for SHA256"); }
-        record.digest = true;
-    } else if name.eq_ignore_ascii_case(b"SHA512") {
-        if !digest(value, 128) { return Some("write 128 lower-case hex digits for SHA512"); }
-        record.digest = true;
-    } else if name.eq_ignore_ascii_case(b"SHA1") {
-        if !digest(value, 40) { return Some("write 40 lower-case hex digits for SHA1"); }
-    } else if name.eq_ignore_ascii_case(b"Description-md5") {
-        if !digest(value, 32) { return Some("write 32 lower-case hex digits for Description-md5"); }
-    } else if name.eq_ignore_ascii_case(b"MD5sum") {
-        if !digest(value, 32) { return Some("write 32 lower-case hex digits for MD5sum"); }
-    } else {
-        return None;
+        (b'v', 7) if is(b"Version") => {
+            record.version = value;
+            one_word(value, "Version")
+        }
+        (b'a', 12) if is(b"Architecture") => {
+            record.architecture = value;
+            one_word(value, "Architecture")
+        }
+        (b'f', 8) if is(b"Filename") => {
+            record.has_filename = !value.is_empty();
+            if value.contains(&b'\n') { Some(String::from("Filename has to stand on one line")) } else { None }
+        }
+        (b's', 4) if is(b"Size") => {
+            record.has_size = !value.is_empty();
+            if value.is_empty() || is_number(value) { return None; }
+            Some(String::from("Size has to be the number of bytes of the .deb, in digits alone"))
+        }
+        (b's', 6) if is(b"SHA256") => {
+            record.has_digest |= !value.is_empty();
+            digest(value, 64, "SHA256")
+        }
+        (b's', 6) if is(b"SHA512") => {
+            record.has_digest |= !value.is_empty();
+            digest(value, 128, "SHA512")
+        }
+        (b's', 4) if is(b"SHA1") => digest(value, 40, "SHA1"),
+        (b'm', 6) if is(b"MD5sum") => digest(value, 32, "MD5sum"),
+        _ => None,
     }
-    if value.contains(&b'\n') { return Some("write this field on one line"); }
-    if !name.eq_ignore_ascii_case(b"Filename") && (value.contains(&b' ') || value.contains(&b'\t')) {
-        return Some("write one value without internal whitespace");
+}
+
+fn one_word(value: &[u8], name: &str) -> Option<String> {
+    for &b in value {
+        if b == b' ' || b == b'\t' || b == b'\n' { return Some(format!("{} has to be one word on one line", name)); }
     }
     None
 }
 
-fn number(value: &[u8]) -> bool {
+/// More than 0, and at most what 64 bits hold.
+fn is_number(value: &[u8]) -> bool {
     let mut count = 0u64;
     for &b in value {
         if !b.is_ascii_digit() { return false; }
@@ -136,13 +174,36 @@ fn number(value: &[u8]) -> bool {
         if count > (u64::MAX - digit) / 10 { return false; }
         count = count * 10 + digit;
     }
-    true
+    count > 0
 }
 
-fn digest(value: &[u8], digits: usize) -> bool {
-    if value.len() != digits { return false; }
-    for &b in value {
-        if !b.is_ascii_digit() && !(b'a'..=b'f').contains(&b) { return false; }
+fn digest(value: &[u8], digits: usize, name: &str) -> Option<String> {
+    let mut fits = value.len() == digits;
+    for &b in value { fits &= b.is_ascii_digit() || (b >= b'a' && b <= b'f'); }
+    if fits || value.is_empty() { return None; }
+    Some(format!("{} has to be {} digits from 0 to 9 and a to f. APT refuses the .deb otherwise", name, digits))
+}
+
+/// The name of a field in which two records differ. Their order, the case of names and blanks around values don't count.
+fn difference(bytes: &[u8], roles: &[u8], one: usize, other: usize) -> Option<String> {
+    let mut left = fields(bytes, roles, one);
+    for (name, value) in fields(bytes, roles, other) {
+        match left.remove(&name) {
+            Some(before) if before == value => {}
+            _ => return Some(crate::text::shown(&name)),
+        }
     }
-    true
+    let name = left.keys().next()?;
+    Some(crate::text::shown(name))
+}
+
+fn fields<'a>(bytes: &'a [u8], roles: &[u8], start: usize) -> HashMap<Vec<u8>, &'a [u8]> {
+    let mut map = HashMap::new();
+    let mut at = start;
+    while let Some(field) = stanza::field(&roles[at..]) {
+        let name = bytes[at..at + field.name].to_ascii_lowercase();
+        map.insert(name, trimmed(&bytes[at + field.name + 1..at + field.whole]));
+        at += field.whole;
+    }
+    map
 }

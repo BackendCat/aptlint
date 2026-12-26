@@ -1,8 +1,13 @@
 load("@rattle//bazel:rules.bzl", "rattle_binary")
 
 rattle_binary(
-    name = "check",
+    name = "cli",
     o3 = True,
     whole_program = True,
-    deps = ["//:stanza", "@rattle//library/std"],
+    deps = [
+        "//:stanza",
+        "@rattle//examples/zlib/common",
+        "@rattle//examples/zlib/inflate",
+        "@rattle//library/std",
+    ],
 )

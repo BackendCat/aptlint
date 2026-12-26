@@ -1,0 +1,31 @@
+//! Reading an index in whatever form it lies there.
+
+use crate::{gzip, xz};
+use std::path::PathBuf;
+
+/// The name decides, as it does for APT.
+pub fn file(path: &PathBuf) -> Result<Vec<u8>, String> {
+    let packed = match std::fs::read(path) {
+        Ok(packed) => packed,
+        Err(error) => return Err(format!("{}", error)),
+    };
+    let name = path.as_os_str().as_bytes();
+    if name.ends_with(b".gz") { return gzip::unpack(&packed); }
+    if name.ends_with(b".xz") { return xz::unpack(&packed); }
+    for other in [&b".bz2"[..], b".zst", b".lzma", b".lz4"] {
+        if name.ends_with(other) {
+            return Err(String::from("this kind of compression can't be read here. Unpack it and check Packages itself"));
+        }
+    }
+    if gzip::begins(&packed) || xz::begins(&packed) {
+        return Err(String::from("this is compressed, but its name doesn't say so. APT can't read it"));
+    }
+    Ok(packed)
+}
+
+/// From a pipe, where nothing has a name.
+pub fn any(packed: Vec<u8>) -> Result<Vec<u8>, String> {
+    if gzip::begins(&packed) { return gzip::unpack(&packed); }
+    if xz::begins(&packed) { return xz::unpack(&packed); }
+    Ok(packed)
+}

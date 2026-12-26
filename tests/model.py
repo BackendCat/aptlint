@@ -8,50 +8,55 @@ HEADER = re.compile(rb"[!-9;-~]+:")
 CONTROL = re.compile(rb"[\x00-\x08\x0b-\x1f\x7f]")
 
 
+def bad_content(content):
+    """The number of the first fault in a value, or 0."""
+    places = [(found.start(), 11) for found in [CONTROL.search(content)] if found]
+    try:
+        content.decode()
+    except UnicodeError as error:
+        places.append((error.start, 13))
+    return min(places)[1] if places else 0
+
+
 def model(data):
+    """The roles as text, or the line of the first fault and its number."""
     trace = "+"
     seen = set()
-    pending = False
     lines = data.split(b"\n")
     for number, line in enumerate(lines, 1):
         end = number < len(lines)
-        if not line and not end:
-            return 1 - number if pending else trace
-        if line.startswith((b" ", b"\t")):
-            if not seen:
-                return -number
-            padding = "7"
-            content = line
-        else:
-            if pending:
-                return 1 - number
-            if not line:
+        if not line:
+            if end:
                 trace += "0"
                 seen.clear()
-                continue
-            if line.startswith((b":", b"#", b"-")) or not HEADER.match(line):
-                return -number
+            continue
+        if line.startswith((b" ", b"\t")):
+            if not seen:
+                return number, 7
+            padding = "6"
+            content = line
+        else:
+            if line.startswith((b":", b"#", b"-")) or not 32 < line[0] < 127:
+                return number, 8
+            if not HEADER.match(line):
+                return number, 9
             name, content = line.split(b":", 1)
             if name.lower() in seen:
-                return -number
+                return number, 12
             seen.add(name.lower())
             trace += "1" + "2" * (len(name) - 1) + "3"
             padding = "3"
 
-        if CONTROL.search(content):
-            return -number
-        try:
-            content.decode()
-        except UnicodeError:
-            return -number
+        fault = bad_content(content)
+        if fault:
+            return number, fault
         body = content.lstrip(b" \t")
-        pending = not body
-        if padding == "7" and pending:
-            return -number
+        if padding == "6" and not body:
+            return number, 10
         trace += padding * (len(content) - len(body)) + "4" * len(body)
         if end:
-            trace += "6" if pending else "5"
-    return -number if pending else trace
+            trace += "5"
+    return trace
 
 
 def examples():
@@ -78,10 +83,10 @@ def check(command):
             result = trace.decode()
             accepted += 1
         else:
-            result = int(trace.split()[0])
+            result = tuple(map(int, trace[1:].split()))
         if result != expected:
             raise AssertionError((data, trace, expected))
-    print(len(inputs), "examples,", accepted, "exact traces,", len(inputs) - accepted, "refusal lines")
+    print(len(inputs), "examples,", accepted, "exact traces,", len(inputs) - accepted, "refusals with line and reason")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.stanza.crate.given use boundaries-given, duplicate-given, line-given, span-given
-from Rattle.stanza.specs use members, repeat_at, empty, line_number, walk, span as field_span
-from RattleGenerated.Prelude use [], length, ◌+◌, ◌≤◌, ◌≡◌
+from Rattle.stanza.crate.given use boundaries-given, duplicate-given, line-given, field-given
+from Rattle.stanza.specs use members, repeat_at, empty, breaks, run, walk
+from RattleGenerated.Prelude use [], length, cond, eqb, leb, ◌-◌, ◌+◌, ◌≤◌, ◌≡◌
 
 abbrev pub boundaries {𝓁} : boundaries-given {𝓁, _}
 boundaries = record {
@@ -18,14 +18,17 @@ duplicate = record {
 abbrev pub line {𝓁} : line-given {𝓁, _}
 line = record {
   loop-b = λ now.
-    (now.number ≤ now.i + 1)
-    × (now.i + length now.b-iterator ≡ length now.bytes.now)
-    × (line_number now.at now.i now.number now.b-iterator ≡ line_number now.at 0 1 now.bytes.now);
+    (now.number ≤ 1 + (length now.bytes.now - length now.b-iterator))
+    × (length now.b-iterator ≤ length now.bytes.now)
+    × (now.number + breaks now.left now.b-iterator ≡ 1 + breaks now.at now.bytes.now);
 }
 
-abbrev pub span {𝓁} : span-given {𝓁, _}
-span = record {
+abbrev pub field {𝓁} : field-given {𝓁, _}
+field = record {
   loop-role = λ now.
-    (now.i + length now.role-iterator ≡ length now.roles.now)
-    × (field_span now.colon now.i now.role-iterator ≡ field_span 0 0 now.roles.now);
+    (now.name ≤ now.whole)
+    × (now.whole + length now.role-iterator ≡ length now.roles.now)
+    × (now.whole + run (λ x. leb 2 x) now.role-iterator ≡ 1 + run (λ x. leb 2 x) now.rest.now)
+    × (now.name + cond (eqb now.name now.whole) (run (λ x. eqb x 2) now.role-iterator) 0
+        ≡ 1 + run (λ x. eqb x 2) now.rest.now);
 }

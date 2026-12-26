@@ -1,0 +1,380 @@
+//! xz, after the description of the format (https://tukaani.org/xz/xz-file-format.txt, public domain) and the LZMA
+//! specification by Igor Pavlov (public domain). Each length and check value in the file is compared, so an error in here
+//! shows as a damaged file, and not as other content.
+
+use crate::checksums::Crc;
+
+const MAGIC: [u8; 6] = [0xfd, b'7', b'z', b'X', b'Z', 0];
+
+const DAMAGED: &str = "this xz file is damaged or cut off. Make it again";
+
+pub fn begins(packed: &[u8]) -> bool {
+    packed.starts_with(&MAGIC)
+}
+
+pub fn unpack(packed: &[u8]) -> Result<Vec<u8>, String> {
+    let sums = Sums { crc32: Crc::of_32(), crc64: Crc::of_64() };
+    let mut content = Vec::new();
+    let mut rest = packed;
+    loop {
+        rest = stream(rest, &sums, &mut content).map_err(String::from)?;
+        // Zeros in fours may stand between streams and at the end.
+        while rest.len() >= 4 && rest[..4] == [0, 0, 0, 0] { rest = &rest[4..]; }
+        if rest.is_empty() { return Ok(content); }
+    }
+}
+
+struct Sums {
+    crc32: Crc,
+    crc64: Crc,
+}
+
+/// Reads one stream, and gives what is behind it.
+fn stream<'a>(packed: &'a [u8], sums: &Sums, content: &mut Vec<u8>) -> Result<&'a [u8], &'static str> {
+    let head = packed.get(..12).ok_or(DAMAGED)?;
+    if !begins(head) || head[6] != 0 || little(&head[8..12]) != sums.crc32.sum(&head[6..8]) { return Err(DAMAGED); }
+    let check = head[7];
+    let check_size = match check {
+        0 => 0,
+        1 => 4,
+        4 => 8,
+        _ => return Err("this xz file has another check value than CRC32 and CRC64. Make it with xz --check=crc64"),
+    };
+
+    let mut at = 12;
+    // The unpadded and the unpacked size of each block, which the index repeats.
+    let mut blocks: Vec<(u64, u64)> = Vec::new();
+    while *packed.get(at).ok_or(DAMAGED)? != 0 {
+        let start = at;
+        let size = (packed[at] as usize + 1) * 4;
+        let header = packed.get(at..at + size).ok_or(DAMAGED)?;
+        if little(&header[size - 4..]) != sums.crc32.sum(&header[..size - 4]) { return Err(DAMAGED); }
+        let (packed_size, unpacked_size) = block_header(&header[..size - 4])?;
+        at += size;
+
+        let before = content.len();
+        let used = lzma2(packed.get(at..).ok_or(DAMAGED)?, content).ok_or(DAMAGED)?;
+        let unpacked = &content[before..];
+        if packed_size.is_some_and(|n| n != used as u64) || unpacked_size.is_some_and(|n| n != unpacked.len() as u64) {
+            return Err(DAMAGED);
+        }
+        at += used;
+        blocks.push(((size + used + check_size) as u64, unpacked.len() as u64));
+        while at % 4 != 0 {
+            if *packed.get(at).ok_or(DAMAGED)? != 0 { return Err(DAMAGED); }
+            at += 1;
+        }
+        let sum = packed.get(at..at + check_size).ok_or(DAMAGED)?;
+        let right = match check {
+            1 => sums.crc32.sum(unpacked),
+            4 => sums.crc64.sum(unpacked),
+            _ => 0,
+        };
+        if little(sum) != right { return Err(DAMAGED); }
+        at += check_size;
+        // The padding above counts from the block's start.
+        if (at - start) % 4 != 0 { return Err(DAMAGED); }
+    }
+
+    let start = at;
+    at += 1;
+    if number(packed, &mut at)? != blocks.len() as u64 { return Err(DAMAGED); }
+    for &(unpadded, unpacked) in &blocks {
+        if number(packed, &mut at)? != unpadded || number(packed, &mut at)? != unpacked { return Err(DAMAGED); }
+    }
+    while at % 4 != 0 {
+        if *packed.get(at).ok_or(DAMAGED)? != 0 { return Err(DAMAGED); }
+        at += 1;
+    }
+    if little(packed.get(at..at + 4).ok_or(DAMAGED)?) != sums.crc32.sum(&packed[start..at]) { return Err(DAMAGED); }
+    at += 4;
+
+    let foot = packed.get(at..at + 12).ok_or(DAMAGED)?;
+    let index_size = (little(&foot[4..8]) + 1) * 4;
+    if foot[10..] != [b'Y', b'Z'] || foot[8..10] != head[6..8] || index_size != (at - start) as u64
+        || little(&foot[..4]) != sums.crc32.sum(&foot[4..10])
+    {
+        return Err(DAMAGED);
+    }
+    Ok(&packed[at + 12..])
+}
+
+/// The packed and the unpacked size, if the header names them.
+fn block_header(header: &[u8]) -> Result<(Option<u64>, Option<u64>), &'static str> {
+    let flags = header[1];
+    let mut at = 2;
+    let packed = if flags & 0x40 != 0 { Some(number(header, &mut at)?) } else { None };
+    let unpacked = if flags & 0x80 != 0 { Some(number(header, &mut at)?) } else { None };
+    // One filter, LZMA2, with one byte for the size of its window. Text has no use for the others.
+    let filter = header.get(at..at + 3).ok_or(DAMAGED)?;
+    if flags & 0x3f != 0 || filter[0] != 0x21 || filter[1] != 1 || filter[2] > 40 {
+        return Err("this xz file uses a filter that can't be read here. Make it with plain xz");
+    }
+    for &b in &header[at + 3..] {
+        if b != 0 { return Err(DAMAGED); }
+    }
+    Ok((packed, unpacked))
+}
+
+/// Seven bits in each byte, the lowest first.
+fn number(bytes: &[u8], at: &mut usize) -> Result<u64, &'static str> {
+    let mut value = 0u64;
+    for i in 0..9 {
+        let b = *bytes.get(*at).ok_or(DAMAGED)?;
+        *at += 1;
+        value |= ((b & 127) as u64) << (7 * i);
+        if b < 128 { return if b == 0 && i > 0 { Err(DAMAGED) } else { Ok(value) }; }
+    }
+    Err(DAMAGED)
+}
+
+fn little(bytes: &[u8]) -> u64 {
+    let mut value = 0;
+    for i in 0..bytes.len() { value |= (bytes[i] as u64) << (8 * i); }
+    value
+}
+
+/// Adds the content of an LZMA2 stream, and gives how many bytes the stream took.
+fn lzma2(packed: &[u8], out: &mut Vec<u8>) -> Option<usize> {
+    let mut at = 0;
+    let mut window = None;
+    let mut decoder: Option<Decoder> = None;
+    loop {
+        let control = *packed.get(at)?;
+        if control == 0 { return Some(at + 1); }
+        let size = 256 * *packed.get(at + 1)? as usize + *packed.get(at + 2)? as usize + 1;
+        if control == 1 || control >= 0xe0 {
+            window = Some(out.len());
+            decoder = None;
+        }
+        let window = window?;
+        if control < 0x80 {
+            if control > 2 { return None; }
+            out.extend_from_slice(packed.get(at + 3..at + 3 + size)?);
+            at += 3 + size;
+            continue;
+        }
+
+        let unpacked = ((control & 31) as usize) * 65536 + size;
+        let size = 256 * *packed.get(at + 3)? as usize + *packed.get(at + 4)? as usize + 1;
+        at += 5;
+        if control >= 0xc0 {
+            decoder = Some(Decoder::new(*packed.get(at)?)?);
+            at += 1;
+        } else if control >= 0xa0 {
+            let properties = decoder.as_ref()?.properties;
+            decoder = Some(Decoder::new(properties)?);
+        }
+        decoder.as_mut()?.chunk(packed.get(at..at + size)?, window, unpacked, out)?;
+        at += size;
+    }
+}
+
+// Where each group of probabilities begins.
+const IS_MATCH: usize = 0;
+const IS_REP: usize = 192;
+const IS_REP0: usize = 204;
+const IS_REP1: usize = 216;
+const IS_REP2: usize = 228;
+const IS_LONG: usize = 240;
+const SLOTS: usize = 432;
+const SPECIAL: usize = 688;
+const ALIGN: usize = 816;
+const LENGTHS: usize = 832;
+const REP_LENGTHS: usize = LENGTHS + 514;
+const LITERALS: usize = REP_LENGTHS + 514;
+
+struct Decoder {
+    properties: u8,
+    literal_context: u32,
+    literal_position: usize,
+    position: usize,
+    state: usize,
+    /// The last four distances, less one.
+    distances: [usize; 4],
+    chances: Vec<u16>,
+}
+
+struct Range<'a> {
+    input: &'a [u8],
+    at: usize,
+    range: u32,
+    code: u32,
+}
+
+impl<'a> Range<'a> {
+    fn new(input: &'a [u8]) -> Option<Range<'a>> {
+        let first = input.get(..5)?;
+        if first[0] != 0 { return None; }
+        let code = (first[1] as u32) << 24 | (first[2] as u32) << 16 | (first[3] as u32) << 8 | first[4] as u32;
+        Some(Range { input, at: 5, range: u32::MAX, code })
+    }
+
+    #[inline(always)]
+    fn fill(&mut self) {
+        if self.range < 1 << 24 {
+            // Past the end this reads zeros, and `chunk` sees that afterwards.
+            let next = if self.at < self.input.len() { self.input[self.at] } else { 0 };
+            self.at += 1;
+            self.range <<= 8;
+            self.code = self.code << 8 | next as u32;
+        }
+    }
+
+    #[inline(always)]
+    fn bit(&mut self, chance: &mut u16) -> usize {
+        self.fill();
+        let old = *chance as u32;
+        let bound = (self.range >> 11) * old;
+        if self.code < bound {
+            self.range = bound;
+            *chance = (old + ((2048 - old) >> 5)) as u16;
+            0
+        } else {
+            self.range -= bound;
+            self.code -= bound;
+            *chance = (old - (old >> 5)) as u16;
+            1
+        }
+    }
+
+    /// `bits` bits, the highest first, with a leading one.
+    #[inline(always)]
+    fn tree(&mut self, chances: &mut [u16], bits: usize) -> usize {
+        let mut node = 1;
+        for _ in 0..bits { node = node << 1 | self.bit(&mut chances[node]); }
+        node
+    }
+
+    #[inline(always)]
+    fn reverse(&mut self, chances: &mut [u16], bits: usize) -> usize {
+        let (mut node, mut value) = (1, 0);
+        for i in 0..bits {
+            let bit = self.bit(&mut chances[node]);
+            node = node << 1 | bit;
+            value |= bit << i;
+        }
+        value
+    }
+
+    fn direct(&mut self, bits: usize) -> usize {
+        let mut value = 0;
+        for _ in 0..bits {
+            self.fill();
+            self.range >>= 1;
+            let bit = self.code >= self.range;
+            if bit { self.code -= self.range; }
+            value = value << 1 | bit as usize;
+        }
+        value
+    }
+
+    fn length(&mut self, chances: &mut [u16], position: usize) -> usize {
+        if self.bit(&mut chances[0]) == 0 { return self.tree(&mut chances[2 + 8 * position..], 3) - 8 + 2; }
+        if self.bit(&mut chances[1]) == 0 { return self.tree(&mut chances[130 + 8 * position..], 3) - 8 + 10; }
+        self.tree(&mut chances[258..], 8) - 256 + 18
+    }
+}
+
+impl Decoder {
+    fn new(properties: u8) -> Option<Decoder> {
+        let (context, rest) = (properties % 9, properties / 9);
+        let (literal, position) = (rest % 5, rest / 5);
+        if position > 4 || context + literal > 4 { return None; }
+        let literals = 0x300usize << (context + literal) as u32;
+        Some(Decoder {
+            properties,
+            literal_context: context as u32,
+            literal_position: (1usize << literal as u32) - 1,
+            position: (1usize << position as u32) - 1,
+            state: 0,
+            distances: [0; 4],
+            chances: vec![1024; LITERALS + literals],
+        })
+    }
+
+    fn chunk(&mut self, input: &[u8], window: usize, unpacked: usize, out: &mut Vec<u8>) -> Option<()> {
+        let mut range = Range::new(input)?;
+        let end = out.len() + unpacked;
+        out.reserve(unpacked);
+        while out.len() < end {
+            let place = out.len() - window;
+            let position = place & self.position;
+            let state = self.state;
+            if range.bit(&mut self.chances[IS_MATCH + 16 * state + position]) == 0 {
+                let before = if place > 0 { out[out.len() - 1] as usize } else { 0 };
+                let context = ((place & self.literal_position) << self.literal_context) + (before >> (8 - self.literal_context));
+                let from = LITERALS + 0x300 * context;
+                let chances = &mut self.chances[from..from + 0x300];
+                let mut node = 1usize;
+                if state >= 7 {
+                    let distance = self.distances[0];
+                    if distance >= place { return None; }
+                    let mut other = out[out.len() - 1 - distance] as usize;
+                    while node < 256 {
+                        other <<= 1;
+                        let expected = other >> 8 & 1;
+                        let bit = range.bit(&mut chances[(1 + expected) * 256 + node]);
+                        node = node << 1 | bit;
+                        if bit != expected { break; }
+                    }
+                }
+                while node < 256 { node = node << 1 | range.bit(&mut chances[node]); }
+                out.push((node & 255) as u8);
+                self.state = if state < 4 { 0 } else if state < 10 { state - 3 } else { state - 6 };
+                continue;
+            }
+
+            let length;
+            if range.bit(&mut self.chances[IS_REP + state]) == 0 {
+                length = range.length(&mut self.chances[LENGTHS..REP_LENGTHS], position);
+                self.state = if state < 7 { 7 } else { 10 };
+                let slots = SLOTS + 64 * (length - 2).min(3);
+                let slot = range.tree(&mut self.chances[slots..slots + 64], 6) - 64;
+                let distance = if slot < 4 {
+                    slot
+                } else {
+                    let bits = slot / 2 - 1;
+                    let base = (2 | slot & 1) << bits;
+                    if slot < 14 {
+                        base + range.reverse(&mut self.chances[SPECIAL + base - slot..ALIGN], bits)
+                    } else {
+                        base + (range.direct(bits - 4) << 4) + range.reverse(&mut self.chances[ALIGN..LENGTHS], 4)
+                    }
+                };
+                self.distances = [distance, self.distances[0], self.distances[1], self.distances[2]];
+            } else {
+                let [d0, d1, d2, d3] = self.distances;
+                if range.bit(&mut self.chances[IS_REP0 + state]) == 0 {
+                    if range.bit(&mut self.chances[IS_LONG + 16 * state + position]) == 0 {
+                        if d0 >= place { return None; }
+                        let byte = out[out.len() - 1 - d0];
+                        out.push(byte);
+                        self.state = if state < 7 { 9 } else { 11 };
+                        continue;
+                    }
+                } else if range.bit(&mut self.chances[IS_REP1 + state]) == 0 {
+                    self.distances = [d1, d0, d2, d3];
+                } else if range.bit(&mut self.chances[IS_REP2 + state]) == 0 {
+                    self.distances = [d2, d0, d1, d3];
+                } else {
+                    self.distances = [d3, d0, d1, d2];
+                }
+                length = range.length(&mut self.chances[REP_LENGTHS..LITERALS], position);
+                self.state = if state < 7 { 8 } else { 11 };
+            }
+
+            let distance = self.distances[0];
+            if distance >= place || length > end - out.len() { return None; }
+            let from = out.len() - 1 - distance;
+            if length <= distance + 1 {
+                out.extend_from_within(from..from + length);
+            } else {
+                for i in 0..length { out.push(out[from + i]); }
+            }
+        }
+        range.fill();
+        if range.at != input.len() || range.code != 0 { return None; }
+        Some(())
+    }
+}

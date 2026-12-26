@@ -31,3 +31,29 @@ def cases():
     yield "missing Architecture", BASE.replace(b"Architecture: amd64\n", b""), 1
     yield "negative Size", BASE.replace(b"Size: 17", b"Size: -1"), 8
     yield "short SHA256", BASE.replace(b"a" * 64, b"a" * 63), 9
+
+
+def more():
+    """Changes of package contents beyond the table, for APT's own opinion."""
+    yield "untouched", BASE
+    yield "Package not first", BASE.replace(b"Package: example\nVersion: 1.0\n", b"Version: 1.0\nPackage: example\n")
+    yield "empty Section", before_depends(b"Section:")
+    yield "empty Priority", before_depends(b"Priority: ")
+    yield "empty Depends", BASE.replace(b"Depends: needed", b"Depends:")
+    yield "missing Version", BASE.replace(b"Version: 1.0\n", b"")
+    yield "missing Filename", BASE.replace(b"Filename: pool/example.deb\n", b"")
+    yield "missing Size", BASE.replace(b"Size: 17\n", b"")
+    yield "missing SHA256", BASE.replace(b"SHA256: " + b"a" * 64 + b"\n", b"")
+    yield "only MD5sum", BASE.replace(b"SHA256: " + b"a" * 64, b"MD5sum: " + b"b" * 32)
+    yield "Size with leading zero", BASE.replace(b"Size: 17", b"Size: 017")
+    yield "Size with unit", BASE.replace(b"Size: 17", b"Size: 17 B")
+    yield "Installed-Size with unit", before_depends(b"Installed-Size: 12 kB")
+    yield "Installed-Size with fraction", before_depends(b"Installed-Size: 12.5")
+    yield "upper-case SHA256", BASE.replace(b"a" * 64, b"A" * 64)
+    yield "short MD5sum beside SHA256", before_depends(b"MD5sum: abc")
+    yield "short Description-md5", before_depends(b"Description-md5: abc")
+    yield "folded Architecture", BASE.replace(b"Architecture: amd64", b"Architecture:\n amd64")
+    yield "Architecture with two words", BASE.replace(b"Architecture: amd64", b"Architecture: amd64 i386")
+    yield "Version with a space", BASE.replace(b"Version: 1.0", b"Version: 1.0 beta")
+    yield "Filename with a space", BASE.replace(b"pool/example.deb", b"pool/example 1.deb")
+    yield "same version, other Depends", BASE + BASE.replace(b"needed", b"other")
