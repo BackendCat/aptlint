@@ -27,6 +27,6 @@ print "Rattle: NOTICE" $upstream/NOTICE
 print "Rattle: rattle/NOTICE" $upstream/rattle/NOTICE
 while IFS= read -r -d '' file; do
   print "Rattle: ${file#"$upstream/"}" "$file"
-done < <(find $upstream/rattle/library $upstream/rattle/examples/zlib $upstream/rattle/third_party/{lean-zip,fdeflate} -type f \
+done < <(find $upstream/rattle/library $upstream/rattle/examples/zlib $upstream/rattle/third_party/{bumpalo,crossbeam,fdlibm,flume,rustix,lean-zip,fdeflate,image-webp,libdeflate,miniz_oxide,zlib,zlib-ng,zlib-rs,zstd} -type f \
   \( -path '*/third_party/*' -o -path '*/zlib/*' \) ! -name '*.rt' \
   \( -iname '*license' -o -iname 'license*' -o -iname 'copying*' -o -iname 'copyright*' -o -iname 'notice*' \) -print0 | LC_ALL=C sort -z)
