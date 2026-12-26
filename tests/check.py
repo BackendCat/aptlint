@@ -96,6 +96,33 @@ class Index(unittest.TestCase):
         self.check(huge)
         self.check(huge + b" orphan\n", 1)
 
+    def test_publication_pipe(self):
+        # A producer can fail after writing a syntactically complete prefix.
+        run = subprocess.run(["bash", "-o", "pipefail", "-c",
+                              '(cat && exit 17) | "$1" check -', "test", COMMAND],
+                             input=BASE, capture_output=True, timeout=6)
+        self.assertEqual(run.returncode, 17)
+        self.assertFalse(run.stdout or run.stderr)
+
+    def test_package_and_line(self):
+        bad = before_depends(b"unindented text")
+        self.check(before_depends(b" unindented text"))
+        self.assertIn(b"-:16: package second: invalid name", self.check(
+            BASE + bad.replace(b"example", b"second"), 1))
+        self.assertIn(b"-:11: package ?: continuation", self.check(BASE + b" orphan", 1))
+        self.assertIn(b"-:1: package ?: control", self.check(
+            BASE.replace(b"example", b"ex\x1bample"), 1))
+        self.assertIn(b"-:6: package example: empty field", self.check(
+            before_depends(b"Empty:\nPackage: other"), 1))
+        self.assertIn(b"-:6: package example: invalid UTF-8", self.check(
+            before_depends(b"Bad: \xff\nMalformed"), 1))
+
+    def test_many_names(self):
+        extras = b"\n".join(b"X-%d: ok" % i for i in range(2000))
+        self.check(before_depends(extras) + BASE.replace(b"example", b"other") * 100)
+        repeated = before_depends(extras + b"\nx-0: changed")
+        self.assertIn(b"-:2006: package example: repeated", self.check(repeated, 1))
+
     def test_io_status(self):
         with tempfile.TemporaryDirectory() as folder:
             self.check(b"", 2, Path(folder) / "missing")
