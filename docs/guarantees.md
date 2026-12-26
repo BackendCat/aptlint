@@ -87,7 +87,7 @@ Restore the intended package or rebuild the indexes. Regenerate all checksums to
 
 - **That a package can be installed.** An index can name a missing `.deb` unless checked with `--staged`, or lack a dependency that the
   program needs. After publishing, install from the repository once on a test computer.
-- **That APT will accept every checksum.** Without `--contents`, only the form of the digests is checked.
+- **That APT will accept every checksum.** Form checks skip empty values. `--contents` rejects empty `SHA256` and `SHA512` fields.
   Even with it, a stale `SHA1` or `MD5sum` still makes APT refuse the download. Only `SHA256` and `SHA512` are compared with the file.
 - **That nothing is missing.** The line for each index that is in order has the number of packages. If yours has fewer than yesterday,
   look why.
