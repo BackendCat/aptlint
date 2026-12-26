@@ -49,7 +49,7 @@ Restore the package or rebuild the index and all checksums.
 | Promise | Held by | Where |
 |---|---|---|
 | A broken line is the first one in the file. | proof, and tests for its number and reason against a second reader in Python | `read`: `stop`, `first_stop`, `line`; [tests/model.py](../tests/model.py) |
-| The message names the package of the line, if the record has a name. | tests | `test_package_of_a_problem` |
+| Messages use nonempty single-line package names up to 200 bytes. | tests | `test_package_of_a_problem` |
 | Fix the first syntax error and rerun. Parsed indexes show up to 20 field problems each. | tests | `test_all_problems_of_contents` |
 | Nothing in an index or in the name of a file can control the terminal through a message. | tests | `test_no_control_bytes_in_messages` |
 
