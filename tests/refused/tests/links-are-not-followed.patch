@@ -1,0 +1,11 @@
+--- a/src/find.rt
++++ b/src/find.rt
+@@ -45,7 +45,7 @@
+             let path = folder.join(OsStr::from_bytes(name));
+             // A link to nothing is an error only if it has the name of an index.
+             let is_index = name == b"Packages" || name == b"Packages.gz" || name == b"Packages.xz";
+-            let status = match fs::metadata(&path) {
++            let status = match fs::symlink_metadata(&path) {
+                 Ok(status) => status,
+                 Err(error) if is_index => return Err(format!("{}: {}", shown(path.as_os_str().as_bytes()), error)),
+                 Err(_) => continue,

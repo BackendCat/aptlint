@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run in a disposable Debian container with stanza on PATH.
+# Run in a disposable Debian container with aptlint on PATH.
 set -euo pipefail
 work=$(mktemp -d)
 cd "$work"
@@ -20,8 +20,8 @@ CONTROL
 dpkg-deb --root-owner-group --build pkg pool/
 deb=pool/example_1.0_amd64.deb
 dpkg-scanpackages pool >Packages
-stanza check Packages
-apt-ftparchive packages pool | stanza check -
+aptlint Packages
+apt-ftparchive packages pool | aptlint -
 
 cat >stage/conf/distributions <<'CONF'
 Codename: sample
@@ -31,15 +31,15 @@ CONF
 reprepro -b "$work/stage" --export=never includedeb sample "$deb"
 reprepro -b "$work/stage" export sample
 index=dists/sample/main/binary-amd64/Packages
-stanza check "stage/$index"
-stanza check "stage/$index.gz"
+aptlint "stage/$index"
+aptlint "stage/$index.gz"
 
 aptly repo create -distribution=sample -component=main examples
 aptly repo add examples "$deb"
 aptly snapshot create first from repo examples
 aptly publish snapshot -skip-signing first private
-stanza check ".aptly/public/private/$index"
-stanza check ".aptly/public/private/$index.gz"
+aptlint ".aptly/public/private/$index"
+aptlint ".aptly/public/private/$index.gz"
 
 for file in Packages "stage/$index" ".aptly/public/private/$index"; do
     grep -qx 'Depends: needed' "$file"

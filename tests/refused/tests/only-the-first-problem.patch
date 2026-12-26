@@ -1,0 +1,10 @@
+--- a/src/packages.rt
++++ b/src/packages.rt
+@@ -52,6 +52,7 @@
+             at += field.whole;
+         }
+         records += 1;
++        if !problems.is_empty() { break; }
+ 
+         let mut lacks = |is_there: bool, message: &str| {
+             if !is_there { problems.push(Problem { at: start, message: String::from(message), quote: false }); }

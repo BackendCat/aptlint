@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.stanza.crate.given use boundaries-given, duplicate-given, line-given, field-given
-from Rattle.stanza.specs use members, repeat_at, empty, breaks, run, walk
+from Rattle.aptlint.crate.given use boundaries-given, duplicate-given, line-given, field-given
+from Rattle.aptlint.specs use members, repeat_at, empty, breaks, run, walk
 from RattleGenerated.Prelude use [], length, cond, eqb, leb, ◌-◌, ◌+◌, ◌≤◌, ◌≡◌
 
 abbrev pub boundaries {𝓁} : boundaries-given {𝓁, _}

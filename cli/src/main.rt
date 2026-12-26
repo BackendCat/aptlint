@@ -22,7 +22,7 @@ const VERSION: &str = "0.1.0";
 const HELP: &str = "\
 Checks the Packages indexes of an apt repository before you sign and publish it.
 
-usage: stanza PATH...
+usage: aptlint PATH...
 
 PATH is the folder of a repository, where every Packages, Packages.gz and Packages.xz is found and checked,
 or one such file, or - for standard input.
@@ -56,11 +56,11 @@ fn main() {
             exit(0);
         }
         if word == b"--version" {
-            say(&format!("stanza {}\n", VERSION));
+            say(&format!("aptlint {}\n", VERSION));
             exit(0);
         }
         if word.is_empty() || (word[0] == b'-' && word != b"-") {
-            tell(&format!("stanza: there is no option {}. For a file of this name, write ./ in front of it.\n", shown(word)));
+            tell(&format!("aptlint: there is no option {}. For a file of this name, write ./ in front of it.\n", shown(word)));
             exit(2);
         }
     }
@@ -78,16 +78,16 @@ fn main() {
     for index in &found { check(index, &mut totals); }
 
     if totals.unread > 0 {
-        tell(&format!("stanza: {} could not be checked. Do not publish this.\n", counted(totals.unread, "path")));
+        tell(&format!("aptlint: {} could not be checked. Do not publish this.\n", counted(totals.unread, "path")));
         exit(2);
     }
     if totals.problems > 0 {
-        tell(&format!("stanza: {}. Do not publish this.\n", counted(totals.problems, "problem")));
+        tell(&format!("aptlint: {}. Do not publish this.\n", counted(totals.problems, "problem")));
         tell("An index is copied from the control files in the .deb files. Repair the package, then make the index again.\n");
         exit(1);
     }
     if totals.packages == 0 {
-        tell("stanza: there is no package in what was checked. Did the program that makes the index fail?\n");
+        tell("aptlint: there is no package in what was checked. Did the program that makes the index fail?\n");
         tell("If this one has to be empty, check the whole repository in one call.\n");
         exit(1);
     }
@@ -166,7 +166,7 @@ fn examine(name: &str, bytes: &[u8], totals: &mut Totals) -> usize {
     totals.indexes += 1;
     let (packages, problems) = packages::check(bytes);
     for problem in problems.iter().take(MOST_SHOWN) {
-        let line = stanza::line(bytes, problem.at);
+        let line = aptlint::line(bytes, problem.at);
         tell(&format!("{}:{}: package {}: {}\n", name, line, text::package_at(bytes, problem.at), problem.message));
         if problem.quote { tell(&format!("    {}\n", text::line_at(bytes, problem.at))); }
     }

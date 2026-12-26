@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -36,7 +36,7 @@
+ fn space(b: u8) -> bool
+     ensures { result ≡ specs.space b }
+ {
+-    b == b' ' || b == b'\t'
++    b == b' '
+ }
+ 
+ #[total]

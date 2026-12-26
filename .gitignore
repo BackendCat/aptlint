@@ -1,4 +1,5 @@
 .cache/
-bazel-*
+/bazel-*
 MODULE.bazel.lock
 __pycache__/
+/tests/refused/work/

@@ -1,7 +1,7 @@
 """Runs the program on good, broken and damaged indexes.
 
-  STANZA=path/to/stanza python3 -B tests/program.py
-Without STANZA it takes bazel-bin/cli/cli. The seeds are fixed, STANZA_SEED changes them.
+  APTLINT=path/to/aptlint python3 -B tests/program.py
+Without APTLINT it takes bazel-bin/cli/cli. The seeds are fixed, APTLINT_SEED changes them.
 """
 import bz2
 import gzip
@@ -16,8 +16,8 @@ import unittest
 from cases import BASE, before_depends, cases
 
 ROOT = Path(__file__).resolve().parents[1]
-PROGRAM = os.environ.get("STANZA", str(ROOT / "bazel-bin/cli/cli"))
-SEED = int(os.environ.get("STANZA_SEED", "1"))
+PROGRAM = os.environ.get("APTLINT", str(ROOT / "bazel-bin/cli/cli"))
+SEED = int(os.environ.get("APTLINT_SEED", "1"))
 FORMS = [("", bytes), (".gz", gzip.compress), (".xz", lzma.compress)]
 
 
@@ -83,7 +83,7 @@ class Program(unittest.TestCase):
 Packages:6: package example: this line has no `Name:`, so APT can lose the field below it. If it belongs to the text above \
 it, put a space in front of it
     unindented text
-stanza: 1 problem. Do not publish this.
+aptlint: 1 problem. Do not publish this.
 An index is copied from the control files in the .deb files. Repair the package, then make the index again.
 """)
 
@@ -101,7 +101,7 @@ An index is copied from the control files in the .deb files. Repair the package,
             with self.subTest(name=name, value=value):
                 self.check(b"\n".join(name + b": " + value if line.startswith(name + b":") else line
                                       for line in BASE.split(b"\n")), 1)
-        for line in [b"MD5sum: a", b"SHA1: z", b"SHA512: a"]:
+        for line in [b"MD5sum: a", b"SHA1: z", b"SHA512: a", b"Description-md5: abc"]:
             self.check(before_depends(line), 1)
 
     def test_same_version_twice(self):
@@ -110,7 +110,8 @@ An index is copied from the control files in the .deb files. Repair the package,
         self.assertIn(":11: package example: this version stands in line 1 already, with another depends",
                       self.check(BASE + BASE.replace(b"needed", b"else"), 1))
         self.assertIn("another sha256", self.check(BASE + BASE.replace(b"a" * 64, b"b" * 64), 1))
-        self.assertIn("another multi-arch", self.check(BASE + before_depends(b"Multi-Arch: foreign"), 1))
+        for pair in [BASE + before_depends(b"Multi-Arch: foreign"), before_depends(b"Multi-Arch: foreign") + BASE]:
+            self.assertIn("another multi-arch", self.check(pair, 1))
 
     def test_first_fault(self):
         for content, line in [(before_depends(b"Broken\nOther: \xff"), 6), (before_depends(b"Other: \xff\nBroken"), 6),

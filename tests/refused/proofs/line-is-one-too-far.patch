@@ -1,0 +1,13 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -230,9 +230,9 @@
+     let mut left = at;
+     let mut number = 1;
+     for &b in bytes {
++        if b == b'\n' { number += 1; }
+         if left == 0 { return number; }
+         left -= 1;
+-        if b == b'\n' { number += 1; }
+     }
+     number
+ }

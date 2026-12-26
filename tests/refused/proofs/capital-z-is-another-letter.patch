@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -123,7 +123,7 @@
+ fn lower(b: u8) -> u8
+     ensures { result ≡ specs.lower b }
+ {
+-    if b >= b'A' && b <= b'Z' { b + 32 } else { b }
++    if b >= b'A' && b < b'Z' { b + 32 } else { b }
+ }
+ 
+ #[total]

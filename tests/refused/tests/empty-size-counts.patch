@@ -1,0 +1,11 @@
+--- a/src/packages.rt
++++ b/src/packages.rt
+@@ -140,7 +140,7 @@
+             if value.contains(&b'\n') { Some(String::from("Filename has to stand on one line")) } else { None }
+         }
+         (b's', 4) if is(b"Size") => {
+-            record.has_size = !value.is_empty();
++            record.has_size = true;
+             if value.is_empty() || is_number(value) { return None; }
+             Some(String::from("Size has to be the number of bytes of the .deb, in digits alone"))
+         }

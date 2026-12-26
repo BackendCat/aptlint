@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -75,7 +75,7 @@
+     ensures { result ≡ specs.value previous b }
+ {
+     if b == b'\n' {
+-        return if previous == 6 { 10 } else { 5 };
++        return 5;
+     }
+     if space(b) { return previous; }
+     if b < 32 || b == 127 { 11 } else { 4 }

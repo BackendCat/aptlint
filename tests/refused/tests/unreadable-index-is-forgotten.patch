@@ -1,0 +1,11 @@
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -77,7 +77,7 @@
+     }
+     for index in &found { check(index, &mut totals); }
+ 
+-    if totals.unread > 0 {
++    if totals.unread > 0 && totals.packages == 0 {
+         tell(&format!("aptlint: {} could not be checked. Do not publish this.\n", counted(totals.unread, "path")));
+         exit(2);
+     }

@@ -1,0 +1,10 @@
+--- a/src/find.rt
++++ b/src/find.rt
+@@ -31,7 +31,6 @@
+     while let Some(folder) = waiting.pop() {
+         let failed = |error: std::io::Error| format!("{}: {}", shown(folder.as_os_str().as_bytes()), error);
+         let real = fs::canonicalize(&folder).map_err(failed)?;
+-        if visited.contains(&real) { continue; }
+         visited.push(real);
+ 
+         let mut names: Vec<Vec<u8>> = Vec::new();

@@ -3,7 +3,7 @@
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
 
-use stanza::{Fault, field, line, read};
+use aptlint::{Fault, field, line, read};
 use std::io::Read;
 use std::time::Instant;
 

@@ -150,7 +150,7 @@ fn duplicate(bytes: &[u8], roles: &[u8]) -> Option<usize>
         let b = bytes[i];
         prove! { b ≡ get_or bytes.now i 0 };
         if role == 0 {
-            // A single large stanza must not tax every later clear.
+            // A single large record must not tax every later clear.
             if names.len() > 64 {
                 names = HashSet::with_capacity(24);
             } else {

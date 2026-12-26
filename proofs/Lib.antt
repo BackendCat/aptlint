@@ -1,9 +1,9 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-from Rattle.stanza.crate.needs use
+from Rattle.aptlint.crate.needs use
     duplicate-prove-goal, read-returns-clause-good-goal, read-returns-clause-taken-goal, read-returns-clause-stop-goal
-from Rattle.stanza.crate.proofs.Reading use accepted, codes, taken
+from Rattle.aptlint.crate.proofs.Reading use accepted, codes, taken
 from RattleGenerated.Prelude use inl, inr
 from native.List use get_elem?-eq-get_or
 

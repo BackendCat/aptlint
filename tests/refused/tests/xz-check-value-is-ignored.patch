@@ -1,0 +1,10 @@
+--- a/src/xz.rt
++++ b/src/xz.rt
+@@ -70,7 +70,6 @@
+             4 => sums.crc64.sum(unpacked),
+             _ => 0,
+         };
+-        if little(sum) != right { return Err(DAMAGED); }
+         at += check_size;
+         // The padding above counts from the block's start.
+         if (at - start) % 4 != 0 { return Err(DAMAGED); }

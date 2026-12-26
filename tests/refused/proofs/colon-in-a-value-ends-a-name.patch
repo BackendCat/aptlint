@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -165,7 +165,7 @@
+             i += 1;
+             continue;
+         }
+-        if role == 3 && b == b':' {
++        if role >= 3 && b == b':' {
+             if !insert(&mut names, key) { return Some(i); }
+             key = Vec::with_capacity(16);
+             i += 1;

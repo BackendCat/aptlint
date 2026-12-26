@@ -1,0 +1,46 @@
+#!/bin/bash
+# Plants one bug after another in a copy of the code. Each patch in `proofs/` has to be refused by the proved build, and each
+# in `tests/` has to build and then make `tests/program.py` fail. The copy as it is has to pass, or that would say nothing.
+# Usage: tests/refused/run.sh [PATCH...]
+# RATTLE_BUILD is the command that builds a label, and MODULE goes before the label if another workspace builds it.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+build=${RATTLE_BUILD:-bazel build --noshow_progress}
+work=tests/refused/work
+program=bazel-bin/$work/cli
+log=$(mktemp)
+trap 'rm -rf "$log" "${work:?}"' EXIT
+
+copy() {
+  rm -rf "${work:?}"
+  mkdir "$work"
+  if [ "$1" = proofs ]; then cp -r src specs proofs BUILD.bazel "$work"; else cp -r cli/. "$work"; fi
+}
+builds() {
+  if [ "$1" = proofs ]; then target=aptlint; else target=cli; fi
+  $build "${MODULE:-}//$work:$target" > "$log" 2>&1
+}
+passes() { APTLINT=$program python3 -B tests/program.py > "$log" 2>&1; }
+
+for kind in proofs tests; do
+  copy $kind
+  { builds $kind && { [ $kind = proofs ] || passes; }; } || { cat "$log" >&2; echo "$kind: fails without a patch" >&2; exit 1; }
+done
+
+[ $# -gt 0 ] || set -- tests/refused/{proofs,tests}/*.patch
+failed=0
+for patch in "$@"; do
+  kind=$(basename "$(dirname "$patch")")
+  copy "$kind"
+  patch --quiet -d "$work" -p1 < "$patch"
+  if [ "$kind" = proofs ]; then
+    if builds proofs; then echo "accepted: $patch" >&2; failed=1; continue; fi
+    grep -qE "doesn't prove|^error" "$log" || { cat "$log" >&2; echo "$patch: failed, but not at a proof" >&2; failed=1; }
+  else
+    builds tests || { cat "$log" >&2; echo "$patch doesn't build" >&2; failed=1; continue; }
+    if passes; then echo "not found by any test: $patch" >&2; failed=1; continue; fi
+  fi
+  echo "found: $(basename "$patch" .patch): $(grep -m1 -E "doesn't prove|^(FAIL|ERROR):|^error" "$log" | cut -c1-110)"
+done
+exit $failed

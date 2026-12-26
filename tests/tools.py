@@ -1,8 +1,8 @@
 """Which publishing tools let a broken .deb into an index. Run in a disposable Debian container with dpkg-dev, apt-utils,
-aptly and reprepro, and the program on PATH as `stanza`:
+aptly and reprepro, and the program on PATH as `aptlint`:
   python3 -B tests/tools.py
 Each .deb has one fault in its control file, as tools that pack without dpkg-deb can make it. The table says whether the
-publishing tool stops, and if it doesn't, whether stanza refuses the index that it wrote.
+publishing tool stops, and if it doesn't, whether aptlint refuses the index that it wrote.
 """
 import os
 from pathlib import Path
@@ -46,8 +46,8 @@ def outcome(control, call):
         run = subprocess.run(["bash", "-c", call], cwd=work, env=os.environ | {"HOME": folder}, capture_output=True, timeout=30)
         if run.returncode:
             return "stops"
-        found = subprocess.run(["stanza", "index"], cwd=work, capture_output=True, timeout=30)
-        return "fine" if found.returncode == 0 else "**lets it through**, stanza refuses"
+        found = subprocess.run(["aptlint", "index"], cwd=work, capture_output=True, timeout=30)
+        return "fine" if found.returncode == 0 else "**lets it through**, aptlint refuses"
 
 
 if __name__ == "__main__":

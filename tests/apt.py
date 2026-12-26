@@ -1,7 +1,7 @@
-"""What APT itself does with each file that stanza refuses, and with some that it takes.
+"""What APT itself does with each file that aptlint refuses, and with some that it takes.
 
 Each case is a small repository with one real .deb, read by apt-get in a container of Debian without a network:
-  STANZA=path/to/stanza python3 -B tests/apt.py [IMAGE]          prints a table
+  APTLINT=path/to/aptlint python3 -B tests/apt.py [IMAGE]          prints a table
 The package needs `needed`, which is not there. So "refuses to install" is the right answer, and "installs" means that the
 dependency was lost.
 """
@@ -76,14 +76,14 @@ def main():
             case.mkdir()
             (case / "title").write_text(title)
             (case / "Packages").write_bytes(real(index))
-            program = os.environ.get("STANZA", "bazel-bin/cli/cli")
+            program = os.environ.get("APTLINT", "bazel-bin/cli/cli")
             verdicts[title] = subprocess.run([program, case / "Packages"], capture_output=True).returncode
             (case / "example.deb").write_bytes(package)
             (case / "example 1.deb").write_bytes(package)
         Path(folder).chmod(0o755)
         run = subprocess.run(["docker", "run", "--rm", "--network=none", "--volume", f"{folder}:/repo:ro", image, "bash", "-c", RUN],
                              stdout=subprocess.PIPE, text=True, errors="replace", timeout=600, check=True)
-    print("| Change | stanza | apt-get update | install | download | What APT says |\n|---|---|---|---|---|---|")
+    print("| Change | aptlint | apt-get update | install | download | What APT says |\n|---|---|---|---|---|---|")
     for line in run.stdout.splitlines():
         title, update, install, needed, download, words = line.split("\t")
         installs = "**installs without `needed`**" if install == "0" else "asks for `needed`" if needed != "0" else "fails"

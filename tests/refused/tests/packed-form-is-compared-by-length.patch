@@ -1,0 +1,11 @@
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -147,7 +147,7 @@
+                 first = Some((name, bytes));
+             }
+             Some((checked, content)) => {
+-                if *content == bytes {
++                if content.len() == bytes.len() {
+                     others.push_str(if others.is_empty() { ", the same in " } else { " and " });
+                     others.push_str(&name[name.rfind('/').map_or(0, |i| i + 1)..]);
+                 } else {

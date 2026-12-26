@@ -6,10 +6,10 @@ from RattleGenerated.Prelude use
 from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp
 from Rattle.std.specs.Collections.Hashed use Set, has
 from native.List use get_or
-from Rattle.stanza.types use Field, Fault, NothingToContinue, BadStart, NoName, OnlyBlanks, ControlByte, Repeated, NotUtf8
+from Rattle.aptlint.types use Field, Fault, NothingToContinue, BadStart, NoName, OnlyBlanks, ControlByte, Repeated, NotUtf8
 from RattleGenerated.Prelude use Option, Some, None, not, ◌+◌, ◌-◌, length
 
--- A role also says what can come next. Zero starts a fresh stanza.
+-- A role also says what can come next. Zero starts a fresh record.
 -- 0 empty line, 1 first letter of a name, 2 rest of the name, 3 colon or
 -- the blanks behind it, 4 value, 5 LF of a line of a field, 6 indentation.
 -- 7 and above are refusals: see Fault in src/lib.rt.

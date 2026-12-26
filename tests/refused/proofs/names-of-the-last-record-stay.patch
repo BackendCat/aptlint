@@ -1,0 +1,10 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -154,7 +154,6 @@
+             if names.len() > 64 {
+                 names = HashSet::with_capacity(24);
+             } else {
+-                names.clear();
+             }
+             key.clear();
+             i += 1;

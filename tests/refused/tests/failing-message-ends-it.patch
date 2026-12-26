@@ -1,0 +1,11 @@
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -100,7 +100,7 @@
+ }
+ 
+ fn tell(text: &str) {
+-    let _ = std::io::stderr().write_all(text.as_bytes());
++    eprint!("{}", text);
+ }
+ 
+ fn counted(number: usize, what: &str) -> String {

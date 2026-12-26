@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use
     List, [], ℕ, Option, None, Some, refl, length, ◌<◌, ◌≡◌, ◌∷◌, ◌++◌, ◌+◌, inl, inr, ◌⊎◌, Bool, ltb, true, false
-from Rattle.stanza.specs use
+from Rattle.aptlint.specs use
     Key, Lines, Reading, Verdict, walk, next, finish, locate, syntax, repeat_at, empty, Output
 from std.List use append_assoc, append-nil
 from std.Path use sym, ap, ◌∙◌

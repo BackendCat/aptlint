@@ -4,5 +4,5 @@ rattle_binary(
     name = "reader",
     o3 = True,
     whole_program = True,
-    deps = ["//:stanza", "@rattle//library/std"],
+    deps = ["//:aptlint", "@rattle//library/std"],
 )

@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -56,7 +56,7 @@
+         return if previous == 0 { 7 } else { 6 };
+     }
+     if b == b'\n' { return 0; }
+-    if b == b'#' || b == b'-' || b == b':' { return 8; }
++    if b == b'-' || b == b':' { return 8; }
+     if printable(b) { 1 } else { 8 }
+ }
+ 

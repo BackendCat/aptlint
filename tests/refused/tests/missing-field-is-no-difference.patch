@@ -1,0 +1,12 @@
+--- a/src/packages.rt
++++ b/src/packages.rt
+@@ -195,8 +195,7 @@
+             _ => return Some(crate::text::shown(&name)),
+         }
+     }
+-    let name = left.keys().next()?;
+-    Some(crate::text::shown(name))
++    None
+ }
+ 
+ fn fields<'a>(bytes: &'a [u8], roles: &[u8], start: usize) -> HashMap<Vec<u8>, &'a [u8]> {

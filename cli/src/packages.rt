@@ -1,6 +1,6 @@
 //! What a record needs beyond its form, so that APT can offer the package and fetch it.
 
-use stanza::{Fault, Refusal};
+use aptlint::{Fault, Refusal};
 use std::collections::HashMap;
 
 pub struct Problem {
@@ -27,7 +27,7 @@ const EMPTY: Record<'static> = Record {
 
 /// How many records there are, and what is wrong. A broken line ends the reading, so then it is the only problem.
 pub fn check(bytes: &[u8]) -> (usize, Vec<Problem>) {
-    let roles = match stanza::read(bytes) {
+    let roles = match aptlint::read(bytes) {
         Ok(roles) => roles,
         Err(refusal) => return (0, vec![explain(bytes, refusal)]),
     };
@@ -43,7 +43,7 @@ pub fn check(bytes: &[u8]) -> (usize, Vec<Problem>) {
         }
         let start = at;
         let mut record = EMPTY;
-        while let Some(field) = stanza::field(&roles[at..]) {
+        while let Some(field) = aptlint::field(&roles[at..]) {
             let name = &bytes[at..at + field.name];
             let value = trimmed(&bytes[at + field.name + 1..at + field.whole]);
             if let Some(message) = examine(&mut record, name, value) {
@@ -75,7 +75,7 @@ pub fn check(bytes: &[u8]) -> (usize, Vec<Problem>) {
                     at: start,
                     message: format!(
                         "this version stands in line {} already, with another {}. Remove one, or give the new one a new version",
-                        stanza::line(bytes, earlier), name
+                        aptlint::line(bytes, earlier), name
                     ),
                     quote: false,
                 });
@@ -154,6 +154,8 @@ fn examine<'a>(record: &mut Record<'a>, name: &[u8], value: &'a [u8]) -> Option<
         }
         (b's', 4) if is(b"SHA1") => digest(value, 40, "SHA1"),
         (b'm', 6) if is(b"MD5sum") => digest(value, 32, "MD5sum"),
+        // APT 2.6 of Debian 12 says "The package cache file is corrupted" to a shorter one.
+        (b'd', 15) if is(b"Description-md5") => digest(value, 32, "Description-md5"),
         _ => None,
     }
 }
@@ -181,7 +183,7 @@ fn digest(value: &[u8], digits: usize, name: &str) -> Option<String> {
     let mut fits = value.len() == digits;
     for &b in value { fits &= b.is_ascii_digit() || (b >= b'a' && b <= b'f'); }
     if fits || value.is_empty() { return None; }
-    Some(format!("{} has to be {} digits from 0 to 9 and a to f. APT refuses the .deb otherwise", name, digits))
+    Some(format!("{} has to be {} digits from 0 to 9 and a to f. APT refuses it otherwise", name, digits))
 }
 
 /// The name of a field in which two records differ. Their order, the case of names and blanks around values don't count.
@@ -200,7 +202,7 @@ fn difference(bytes: &[u8], roles: &[u8], one: usize, other: usize) -> Option<St
 fn fields<'a>(bytes: &'a [u8], roles: &[u8], start: usize) -> HashMap<Vec<u8>, &'a [u8]> {
     let mut map = HashMap::new();
     let mut at = start;
-    while let Some(field) = stanza::field(&roles[at..]) {
+    while let Some(field) = aptlint::field(&roles[at..]) {
         let name = bytes[at..at + field.name].to_ascii_lowercase();
         map.insert(name, trimmed(&bytes[at + field.name + 1..at + field.whole]));
         at += field.whole;

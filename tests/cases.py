@@ -33,7 +33,7 @@ def cases():
 
 
 def more():
-    """Further changes, to see what APT makes of them. stanza takes some and refuses others."""
+    """Further changes, to see what APT makes of them. aptlint takes some and refuses others."""
     yield "untouched", BASE
     yield "Package not first", BASE.replace(b"Package: example\nVersion: 1.0\n", b"Version: 1.0\nPackage: example\n")
     yield "empty Section", before_depends(b"Section:")

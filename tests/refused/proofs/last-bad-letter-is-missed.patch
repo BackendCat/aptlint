@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -188,7 +188,7 @@
+ 
+     if let Err(error) = str::from_utf8(bytes) {
+         let invalid = error.valid_up_to();
+-        if invalid < at { return (roles, invalid, 13); }
++        if invalid + 1 < at { return (roles, invalid, 13); }
+     }
+     (roles, at, code)
+ }

@@ -5,7 +5,7 @@ rattle_binary(
     o3 = True,
     whole_program = True,
     deps = [
-        "//:stanza",
+        "//:aptlint",
         "@rattle//examples/zlib/common",
         "@rattle//examples/zlib/inflate",
         "@rattle//library/std",

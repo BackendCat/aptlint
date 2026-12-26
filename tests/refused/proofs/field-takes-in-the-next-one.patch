@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -256,7 +256,7 @@
+     let mut name = 1;
+     let mut whole = 1;
+     for &role in rest {
+-        if role < 2 { return Some(Field { name, whole }); }
++        if role < 1 { return Some(Field { name, whole }); }
+         if role == 2 && name == whole { name += 1; }
+         whole += 1;
+     }
