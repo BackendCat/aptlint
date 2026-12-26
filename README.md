@@ -164,7 +164,7 @@ Whether GitHub built the archive from this repository: `gh attestation verify ap
 | 1 | An index or package failed a check, a package could not be read, or no packages were found. |
 | 2 | An index could not be read, or the call is wrong. |
 
-Publish only after 0.
+Publish only after 0. The status describes the checks. If the disk fills up or a pipe closes, the status stays the same. Check a saved report separately before relying on it.
 
 **aptly and reprepro** sign in the same step that writes the index. So let them write to a folder that isn't served, check that, and then copy it:
 
