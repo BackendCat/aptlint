@@ -116,8 +116,9 @@ fn standard_input(totals: &mut Totals) {
     }
     match unpack::any(packed) {
         Ok(bytes) => {
+            let before = totals.problems;
             let packages = examine("standard input", &bytes, totals);
-            say(&format!("standard input: {}\n", counted(packages, "package")));
+            if totals.problems == before { say(&format!("standard input: {}\n", counted(packages, "package"))); }
         }
         Err(message) => {
             tell(&format!("standard input: {}\n", message));
@@ -126,8 +127,9 @@ fn standard_input(totals: &mut Totals) {
     }
 }
 
-/// The first form of the index is checked, and the others have to be the same.
+/// The first form of the index is checked, and the others have to be the same. Only an index in order gets a line on standard output.
 fn check(index: &Index, totals: &mut Totals) {
+    let before = totals.problems;
     let mut first: Option<(String, Vec<u8>)> = None;
     let mut others = String::new();
     let mut packages = 0;
@@ -157,6 +159,7 @@ fn check(index: &Index, totals: &mut Totals) {
             }
         }
     }
+    if totals.problems > before { return; }
     if let Some((name, _)) = &first {
         say(&format!("{}: {}{}\n", name, counted(packages, "package"), others));
     }

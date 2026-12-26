@@ -1,0 +1,10 @@
+--- a/src/main.rt
++++ b/src/main.rt
+@@ -159,7 +159,6 @@
+             }
+         }
+     }
+-    if totals.problems > before { return; }
+     if let Some((name, _)) = &first {
+         say(&format!("{}: {}{}\n", name, counted(packages, "package"), others));
+     }

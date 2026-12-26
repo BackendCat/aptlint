@@ -70,6 +70,14 @@ class Program(unittest.TestCase):
         self.assertEqual(self.run_on(".").stdout, b"./Packages: 2 packages, the same in Packages.gz\n")
         self.assertEqual(self.run_on("-", given=BASE).stdout, b"standard input: 1 package\n")
 
+    def test_no_count_beside_a_problem(self):
+        self.put("Packages", BASE)
+        for content in [BASE + b"Broken\n", BASE.replace(b"Size: 17", b"Size: x")]:
+            self.put("Packages.gz", gzip.compress(content))
+            for paths in [["."], ["Packages.gz"], ["-"]]:
+                run = self.run_on(*paths, given=content)
+                self.assertEqual((run.returncode, run.stdout), (1, b""), content)
+
     # What is refused
 
     def test_cases(self):
@@ -204,7 +212,7 @@ An index is copied from the control files in the .deb files. Repair or remove th
             self.put("Packages", BASE.replace(b"1.0", b"1.1"))
             self.put("Packages" + suffix, pack(BASE))
             self.assertIn(f"Packages{suffix}: this is not what ./Packages holds", self.expect(1, "."))
-            self.assertIn("this is not what", self.expect(1, "Packages", "Packages" + suffix))
+            self.assertIn(": this is not what Packages holds.", self.expect(1, "Packages", "Packages" + suffix))
             (self.folder / ("Packages" + suffix)).unlink()
 
     def test_folders_without_an_index(self):
@@ -271,12 +279,16 @@ An index is copied from the control files in the .deb files. Repair or remove th
         yield b"a" * 300000 + chance.randbytes(70000) + b"ab" * 100000
         yield BASE * 3000
 
+    def equal(self, run):
+        # `test_an_old_packed_form` holds the words of this message.
+        return run.returncode in (0, 1) and b": this is not what Packages holds." not in run.stderr
+
     def same(self, packed, content, name):
         """The program compares the unpacked bytes with the plain file, so equal means unpacked right."""
         self.put("Packages", content)
         self.put(name, packed)
         run = self.run_on("Packages", name)
-        self.assertIn(b"the same in " + name.encode(), run.stdout, run.stderr)
+        self.assertTrue(self.equal(run), run.stderr)
         (self.folder / name).unlink()
 
     def test_gzip_as_others_write_it(self):
@@ -325,7 +337,7 @@ An index is copied from the control files in the .deb files. Repair or remove th
                         broken[chance.randrange(len(broken))] ^= 1 << chance.randrange(8)
                     self.put("Packages" + suffix, bytes(broken))
                     run = self.run_on("Packages", "Packages" + suffix)
-                    self.assertTrue(run.returncode == 2 or b"the same in" in run.stdout, (run, broken))
+                    self.assertTrue(run.returncode == 2 or self.equal(run), (run, broken))
 
 
 if __name__ == "__main__":

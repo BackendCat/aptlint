@@ -48,7 +48,7 @@ def main():
             if run.returncode != status or (work / "staging/InRelease").exists() != (status == 0):
                 sys.exit(f"the script ended with {run.returncode} instead of {status}: {run.stderr}")
             shown = block(readme, "output") if status else "./Packages: 2 packages, the same in Packages.gz\n"
-            if shown not in readme or not (run.stderr if status else run.stdout).startswith(shown):
+            if shown not in readme or run.stdout + run.stderr != shown:
                 sys.exit(f"README.md shows another output than this:\n{run.stdout}{run.stderr}")
     print("README.md and docs/library.md show the example as it is")
 

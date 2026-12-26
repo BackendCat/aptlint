@@ -60,7 +60,7 @@ promises say what is refused, and a program that refuses everything would keep t
 - **That a package can be installed.** An index can be in order and name a `.deb` that isn't there, or lack a dependency that the
   program needs. After publishing, install from the repository once on a test computer.
 - **That a digest is right.** Only its form is checked. `apt-ftparchive` and the others compute it.
-- **That nothing is missing.** The line that is printed for each index has the number of packages. If yours has fewer than yesterday,
+- **That nothing is missing.** The line for each index that is in order has the number of packages. If yours has fewer than yesterday,
   look why.
 - **That an indented field is found.** ` Depends: x` below a description is text by the rules, and nobody can tell what was meant.
 - **A bound on time and memory.** An index is held in memory whole, with one more byte for each byte. A file that is made for it can take
