@@ -49,6 +49,37 @@ If all is well, it prints a line for each index, and the script goes on:
 ./Packages: 2 packages, the same in Packages.gz
 ```
 
+## In GitHub Actions
+
+With your Debian packages in `pool/`, check the staged indexes before signing or uploading.
+Look in the job summary for the broken line.
+
+```yaml
+name: aptlint
+on: push
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir stage
+          cp -a pool stage/
+          cd stage
+          dpkg-scanpackages --multiversion pool > Packages
+          gzip -k Packages
+      - uses: BackendCat/aptlint@f16ecf7c0d9c2ebccf9e0bc890ba2d8325d85b38
+        with:
+          path: stage
+```
+
+If you already generate indexes, use just the last step. Give it the staging folder
+to compare the plain and compressed copies. Publish only after status 0.
+
 ## Install
 
 You need x86-64 Linux and a processor with AVX2: `grep -c avx2 /proc/cpuinfo` prints more than 0. The program is one file and needs no glibc or other libraries. It was tried on Debian 12 and 13 and Ubuntu 24.04 and 26.04.
