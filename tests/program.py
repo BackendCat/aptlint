@@ -171,6 +171,13 @@ An index is copied from the control files in the .deb files. Repair or remove th
         for name in [b"Built-Using", b"Section", b"X-Depends"]:
             self.check(before_depends(name + b": needed,, other"))
 
+    def test_carriage_return_position(self):
+        self.assertIn("dos2unix", self.check(BASE.replace(b"\n", b"\r\n"), 1))
+        for index in (BASE.replace(b"sample", b"sam\rple"), BASE.rstrip() + b"\r"):
+            said = self.check(index, 1)
+            self.assertIn("control byte 13", said)
+            self.assertNotIn("dos2unix", said)
+
     def test_package_case_in_conflicts(self):
         alias = BASE.replace(b"Package: example", b"Package: Example")
         self.check(BASE + alias)

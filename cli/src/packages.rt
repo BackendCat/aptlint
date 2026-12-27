@@ -166,7 +166,7 @@ fn explain(bytes: &[u8], refusal: Refusal) -> Problem {
         Fault::OnlyBlanks => String::from(
             "this line has only blanks, and some programs end the package here. For an empty line in a description, write a space and a dot",
         ),
-        Fault::ControlByte if bytes[at] == b'\r' => String::from(
+        Fault::ControlByte if bytes[at] == b'\r' && at + 1 < bytes.len() && bytes[at + 1] == b'\n' => String::from(
             "this line ends as on Windows, with a carriage return. Convert the file that it came from, as with dos2unix",
         ),
         Fault::ControlByte => format!("the control byte {} stands in this line. Delete it", bytes[at]),
