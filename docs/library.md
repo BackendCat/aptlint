@@ -82,8 +82,8 @@ role, each line of a refusal and each reason.
 
 ## Using it
 
-You need what [CONTRIBUTING.md](../CONTRIBUTING.md#setting-up) lists. Copy `.bazelversion` and `.bazelrc` from here, and add this to your
-`MODULE.bazel`:
+You need what [CONTRIBUTING.md](../CONTRIBUTING.md#setting-up) lists. Copy `.bazelversion` and `.bazelrc` from the root of
+the source checkout, or create them as in [the first example](first-use.md). Add this to your `MODULE.bazel`:
 
 ```starlark
 bazel_dep(name = "aptlint")
