@@ -209,7 +209,14 @@ fn examine<'a>(record: &mut Record<'a>, name: &[u8], value: &'a [u8]) -> Option<
         }
         (b's', 4) if is(b"Size") => {
             record.has_size = !value.is_empty();
-            if value.is_empty() || is_number(value) { return None; }
+            if value.is_empty() { return None; }
+            if is_number(value) {
+                // APT treats even a small size written in 100 digits as missing.
+                if value.len() >= 100 {
+                    return Some(String::from("APT cannot read a Size of 100 digits or more. Remove the leading zeros"));
+                }
+                return None;
+            }
             Some(String::from("Size has to be the number of bytes of the .deb, in digits alone"))
         }
         (b's', 6) if is(b"SHA256") => {

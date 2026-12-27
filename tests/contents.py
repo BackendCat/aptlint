@@ -19,6 +19,18 @@ class Contents:
     def verify_contents(self, status):
         return self.expect(status, "--staged", "--contents", "stage")
 
+    def test_size_width(self):
+        self.put("stage/file.deb", b"abc")
+        for width, status in [(99, 0), (100, 1), (101, 1)]:
+            with self.subTest(width=width):
+                index = record(b"abc").replace(b"Size: 3", b"Size: " + b"3".zfill(width))
+                self.put("stage/Packages", index)
+                self.check(index, status)
+                message = self.verify_contents(status)
+                if status:
+                    self.assertIn("Size", message)
+                    self.assertIn("leading zeros", message)
+
     def test_contents_same_size(self):
         self.put("stage/Packages", record(b"first"))
         self.put("stage/file.deb", b"other")
