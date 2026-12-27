@@ -43,7 +43,9 @@ const EMPTY: Record<'static> = Record {
 
 /// How many records there are, and what is wrong. A broken line ends the reading, so then it is the only problem.
 pub fn check(bytes: &[u8], root: Option<&PathBuf>, contents: bool) -> (usize, Problems) {
-    let roles = match aptlint::read(bytes) {
+    let mut buffer = Vec::new();
+    if buffer.try_reserve_exact(bytes.len()).is_err() { crate::out_of_memory(); }
+    let roles = match aptlint::read_in(bytes, buffer) {
         Ok(roles) => roles,
         Err(refusal) => return (0, Problems { shown: vec![explain(bytes, refusal)], count: 1 }),
     };
@@ -103,7 +105,9 @@ pub fn check(bytes: &[u8], root: Option<&PathBuf>, contents: bool) -> (usize, Pr
             }
         }
 
-        let mut key = Vec::with_capacity(record.package.len() + record.version.len() + record.architecture.len() + 4);
+        let mut key = Vec::new();
+        let length = record.package.len() + record.version.len() + record.architecture.len() + 4;
+        if key.try_reserve_exact(length).is_err() || seen.try_reserve(1).is_err() { crate::out_of_memory(); }
         key.extend_from_slice(record.package);
         version_key(&mut key, record.version);
         key.push(0);

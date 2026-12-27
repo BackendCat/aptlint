@@ -3,6 +3,8 @@
 ## 0.3.2
 
 - Check each gzip header CRC and read long chains of members in linear time.
+- Reuse the gzip output buffer as it grows. If there is too little memory
+  for the index or its byte roles, report the problem and return status 2.
 - Report nonregular indexes and count overlapping inputs correctly.
 
 - An index could pass with different packages for the same Debian version

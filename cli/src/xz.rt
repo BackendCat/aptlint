@@ -61,6 +61,7 @@ fn stream<'a>(packed: &'a [u8], sums: &Sums, content: &mut Vec<u8>) -> Result<&'
             return Err(DAMAGED);
         }
         at += used;
+        if blocks.try_reserve(1).is_err() { crate::out_of_memory(); }
         blocks.push(((size + used + check_size) as u64, unpacked.len() as u64));
         while at % 4 != 0 {
             if *packed.get(at).ok_or(DAMAGED)? != 0 { return Err(DAMAGED); }
@@ -154,7 +155,9 @@ fn lzma2(packed: &[u8], out: &mut Vec<u8>) -> Option<usize> {
         let window = window?;
         if control < 0x80 {
             if control > 2 { return None; }
-            out.extend_from_slice(packed.get(at + 3..at + 3 + size)?);
+            let bytes = packed.get(at + 3..at + 3 + size)?;
+            if out.try_reserve(size).is_err() { crate::out_of_memory(); }
+            out.extend_from_slice(bytes);
             at += 3 + size;
             continue;
         }
@@ -286,6 +289,9 @@ impl Decoder {
         let (literal, position) = (rest % 5, rest / 5);
         if position > 4 || context + literal > 4 { return None; }
         let literals = 0x300usize << (context + literal) as u32;
+        let mut chances = Vec::new();
+        if chances.try_reserve_exact(LITERALS + literals).is_err() { crate::out_of_memory(); }
+        chances.resize(LITERALS + literals, 1024);
         Some(Decoder {
             properties,
             literal_context: context as u32,
@@ -293,14 +299,14 @@ impl Decoder {
             position: (1usize << position as u32) - 1,
             state: 0,
             distances: [0; 4],
-            chances: vec![1024; LITERALS + literals],
+            chances,
         })
     }
 
     fn chunk(&mut self, input: &[u8], window: usize, unpacked: usize, out: &mut Vec<u8>) -> Option<()> {
         let mut range = Range::new(input)?;
         let end = out.len() + unpacked;
-        out.reserve(unpacked);
+        if out.try_reserve(unpacked).is_err() { crate::out_of_memory(); }
         while out.len() < end {
             let place = out.len() - window;
             let position = place & self.position;

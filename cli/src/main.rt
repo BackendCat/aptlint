@@ -50,8 +50,17 @@ struct Totals {
     unread: usize,
 }
 
+// The failed allocation may have left no room to format a diagnostic.
+fn out_of_memory() -> ! {
+    tell("aptlint: not enough memory to finish checking the index. Do not publish this.\n");
+    exit(2)
+}
+
 fn main() {
-    let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let args = std::env::args_os();
+    let mut arguments: Vec<OsString> = Vec::new();
+    if arguments.try_reserve_exact(args.len()).is_err() { out_of_memory(); }
+    arguments.extend(args.skip(1));
     if arguments.is_empty() {
         tell(HELP);
         exit(2);
@@ -139,11 +148,23 @@ fn counted(number: usize, what: &str) -> String {
 }
 
 fn standard_input(totals: &mut Totals) {
-    let mut packed = Vec::with_capacity(1 << 16);
-    if std::io::stdin().read_to_end(&mut packed).is_err() {
-        tell("standard input: reading failed\n");
-        totals.unread += 1;
-        return;
+    let mut packed = Vec::new();
+    let mut chunk = [0u8; 16384];
+    let mut input = std::io::stdin();
+    loop {
+        match input.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(count) => {
+                if packed.try_reserve(count).is_err() { out_of_memory(); }
+                packed.extend_from_slice(&chunk[..count]);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => {
+                tell("standard input: reading failed\n");
+                totals.unread += 1;
+                return;
+            }
+        }
     }
     match unpack::any(packed) {
         Ok(bytes) => {

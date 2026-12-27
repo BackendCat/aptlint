@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import random
 import subprocess
+import sys
 import tempfile
 import unittest
 import zlib
@@ -461,6 +462,43 @@ An index is copied from the control files in the .deb files. Repair or remove th
                     self.assertIn("damaged", self.expect(2, "Packages.gz"))
             self.put("Packages.gz", header + crc[:1])
             self.expect(2, "Packages.gz")
+
+    @unittest.skipUnless(sys.platform == "linux", "needs Linux address space limits")
+    def test_gzip_memory(self):
+        import resource
+        from speed import entry
+
+        def run(limit, pipe=False):
+            def restrict():
+                resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+                resource.setrlimit(resource.RLIMIT_AS, (limit << 20, limit << 20))
+            data = (self.folder / "Packages.gz").read_bytes() if pipe else None
+            return subprocess.run([PROGRAM, "-" if pipe else "Packages.gz"], cwd=self.folder,
+                                  preexec_fn=restrict, input=data, capture_output=True, timeout=30)
+
+        with gzip.GzipFile(self.folder / "Packages.gz", "wb", compresslevel=1, mtime=0) as stream:
+            for i in range(75_000):
+                stream.write(entry(i))
+        good = run(448)
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertIn(b"75000 packages", good.stdout)
+
+        # The proved Linux executable maps 256 MiB for runtime tables. The
+        # smaller limits leave too little for the output or the byte roles.
+        for limit, pipe in ((268, False), (270, True), (304, False), (352, False)):
+            with self.subTest(limit=limit, pipe=pipe):
+                failed = run(limit, pipe)
+                self.assertEqual(failed.returncode, 2, failed.stderr)
+                self.assertIn(b"memory", failed.stderr)
+                self.assertFalse(failed.stdout)
+
+        # Neither padding nor another member leaves the first size at EOF.
+        packed = (self.folder / "Packages.gz").read_bytes()
+        for suffix in (bytes(777), gzip.compress(b"")):
+            self.put("Packages.gz", packed + suffix)
+            good = run(448)
+            self.assertEqual(good.returncode, 0, good.stderr)
+            self.assertIn(b"75000 packages", good.stdout)
 
     def test_many_gzip_members(self):
         # Each empty member takes 20 bytes. Only the last one holds a record.

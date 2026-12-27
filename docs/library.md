@@ -48,6 +48,8 @@ fn needs(index: &[u8]) -> Result<Vec<(String, String)>, String> {
 
 - **`read(bytes)`** gives `Err(Refusal { at, fault })` for a file outside the grammar. `at` is the byte where the fault shows. For a
   field that stands twice this is the colon of the second one. The first fault counts.
+- **`read_in(bytes, buffer)`** clears the supplied byte vector and uses it for the roles. The result is the same as for `read`.
+  To check for space first, call `try_reserve_exact(bytes.len())` on an empty vector. Duplicate checks still need separate space.
 - **`line(bytes, at)`** is the number of the line that has this byte, from 1.
 - **`field(roles)`** gives the lengths of the name and of the whole field that begins where the slice does, or `None`. Give it
   roles from `read`, and only from the same bytes.

@@ -1,7 +1,7 @@
 --- a/src/gzip.rt
 +++ b/src/gzip.rt
-@@ -28,7 +28,7 @@
-         if content.is_empty() { content = member; } else { content.extend_from_slice(&member); }
+@@ -33,7 +33,7 @@
+         }
          rest = &body[read + 8..];
          // Some publishers fill the file up with zeros, and gzip and APT take that.
 -        if rest.iter().all(|&b| b == 0) { return Ok(content); }

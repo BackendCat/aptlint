@@ -12,6 +12,7 @@ pub const TOO_LARGE: &str = "this unpacks to more than 512 MiB, so it was not re
 pub fn file(path: &PathBuf) -> Result<Vec<u8>, String> {
     let packed = match std::fs::read(path) {
         Ok(packed) => packed,
+        Err(error) if error.kind() == std::io::ErrorKind::OutOfMemory => crate::out_of_memory(),
         Err(error) => return Err(format!("{}", error)),
     };
     let name = path.as_os_str().as_bytes();

@@ -13,7 +13,7 @@ promises say what is refused, and a program that refuses everything would keep t
 |---|---|
 | Names and files stay put. The system reports read errors. | trusted |
 | Find every index, unpack it and compare copies. | tested, with a proof for deflate |
-| Turn bytes into lines and fields, or stop at the first broken line. | proved by `read` |
+| Turn bytes into lines and fields, or stop at the first broken line. | proved by `read` and `read_in` |
 | Check values and relations. Count packages, problems and unread paths across all inputs. | tested |
 | Choose the status and final diagnostic from the mode and counts. | proved by [conclusion](../specs/Lib.antt) |
 | Add counts to messages, write them and return the status. | tested, with system calls trusted |
@@ -33,8 +33,8 @@ Restore the package or rebuild the index and all checksums.
 
 | Promise | Held by | Where |
 |---|---|---|
-| An index that breaks a rule of [the grammar](../specs/grammar.md) is refused. | proof, and tests for the way from the file to the library | `read`: `good`; `test_cases`, `test_each_form` |
-| An index that keeps these rules is not refused for its form. | proof | `read`: `taken` |
+| An index that breaks a rule of [the grammar](../specs/grammar.md) is refused. | proof, and tests for the way from the file to the library | `read` and `read_in`: `good`; `test_cases`, `test_each_form` |
+| An index that keeps these rules is not refused for its form. | proof | `read` and `read_in`: `taken` |
 | A line that isn't indented never becomes part of the field above it, and an indented one never becomes a field. | proof | `Lines`, `owned` |
 | What APT needs to offer and fetch a package is there: `Package`, `Version`, `Architecture`, `Filename`, `Size`, and `SHA256` or `SHA512`. | tests | `test_needed_fields`, `test_values`, [tests/apt.py](../tests/apt.py) |
 | Checks catch common syntax errors in nine relation fields. APT can ignore names in `Provides`. | tests and `tests/apt.py` | `test_relations` |
@@ -48,7 +48,7 @@ Restore the package or rebuild the index and all checksums.
 
 | Promise | Held by | Where |
 |---|---|---|
-| A broken line is the first one in the file. | proof, and tests for its number and reason against a second reader in Python | `read`: `stop`, `first_stop`, `line`; [tests/model.py](../tests/model.py) |
+| A broken line is the first one in the file. | proof, and tests for its number and reason against a second reader in Python | `read` and `read_in`: `stop`, `first_stop`, `line`; [tests/model.py](../tests/model.py) |
 | Messages use nonempty single-line package names up to 200 bytes. | tests | `test_package_of_a_problem` |
 | Fix the first syntax error and rerun. Parsed indexes show up to 20 field problems each. | tests | `test_all_problems_of_contents` |
 | Nothing in an index or in the name of a file can control the terminal through a message. | tests | `test_no_control_bytes_in_messages` |

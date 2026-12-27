@@ -1,7 +1,7 @@
 --- a/src/lib.rt
 +++ b/src/lib.rt
-@@ -183,7 +183,7 @@
-     let (roles, reason) = boundaries(bytes);
+@@ -204,7 +204,7 @@
+     let (roles, reason) = boundaries(bytes, buffer);
      let (at, code) = match duplicate(bytes, &roles) {
          Some(i) => (i, 12),
 -        None => (roles.len(), reason),

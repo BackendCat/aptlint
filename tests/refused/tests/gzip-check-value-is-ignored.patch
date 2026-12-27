@@ -8,4 +8,4 @@
 +        if little(&trailer[4..]) != member.len() as u64 & 0xFFFFFFFF {
              return Err(String::from(DAMAGED));
          }
-         if content.is_empty() { content = member; } else { content.extend_from_slice(&member); }
+         if content.is_empty() {

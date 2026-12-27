@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.aptlint.crate.needs use
-    duplicate-prove-goal, read-returns-clause-good-goal, read-returns-clause-taken-goal, read-returns-clause-stop-goal
+    duplicate-prove-goal, read_in-returns-clause-good-goal, read_in-returns-clause-taken-goal, read_in-returns-clause-stop-goal
 from Rattle.aptlint.crate.proofs.Reading use accepted, codes, taken
 from RattleGenerated.Prelude use inl, inr
 from native.List use get_elem?-eq-get_or
@@ -14,23 +14,23 @@ pub duplicate-prove {𝓁} : duplicate-prove-goal {𝓁}
 duplicate-prove known =
   grind (get_elem?-eq-get_or known.args.bytes.now 0 {n = known.loop-role.i} (omega known.len.ensures.value))
 
-pub read-returns-clause-good {𝓁} : read-returns-clause-good-goal {𝓁}
-read-returns-clause-good known roles same =
+pub read_in-returns-clause-good {𝓁} : read_in-returns-clause-good-goal {𝓁}
+read_in-returns-clause-good known roles same =
   elim known.if-code-eq0.branch [
     | inl way ↦ grind (accepted known.args.bytes.now known.scan-roles.result known.scan-roles.ensures.value way.if-code-eq0.is, way.value-is, same)
     | inr way ↦ grind (way.value-is, same)
   ]
 
-pub read-returns-clause-taken {𝓁} : read-returns-clause-taken-goal {𝓁}
-read-returns-clause-taken known roles reading =
+pub read_in-returns-clause-taken {𝓁} : read_in-returns-clause-taken-goal {𝓁}
+read_in-returns-clause-taken known roles reading =
   let whole = taken known.args.bytes.now roles known.scan-roles.result reading known.scan-roles.ensures.value in
   elim known.if-code-eq0.branch [
     | inl way ↦ grind (whole.1, way.value-is)
     | inr way ↦ absurd (way.if-code-eq0.is whole.0)
   ]
 
-pub read-returns-clause-stop {𝓁} : read-returns-clause-stop-goal {𝓁}
-read-returns-clause-stop known r same =
+pub read_in-returns-clause-stop {𝓁} : read_in-returns-clause-stop-goal {𝓁}
+read_in-returns-clause-stop known r same =
   elim known.if-code-eq0.branch [
     | inl way ↦ grind (way.value-is, same)
     | inr way ↦

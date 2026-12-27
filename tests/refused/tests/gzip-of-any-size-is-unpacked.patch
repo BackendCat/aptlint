@@ -1,11 +1,11 @@
 --- a/src/gzip.rt
 +++ b/src/gzip.rt
-@@ -54,7 +54,7 @@
- fn inflated(body: &[u8], left: usize) -> Result<(Vec<u8>, usize), &'static str> {
-     // The tail includes every later member. Its last four bytes describe only the last one.
-     // Start small and grow fourfold to keep allocation proportional to this member's output.
+@@ -65,7 +65,7 @@
+     // Try that size once when growth would cross it. A wrong hint can only add
+     // one retry and never makes a small member pay for the rest of the file.
+     let hint = little(&body[body.len().saturating_sub(4)..]) as usize;
 -    let most = body.len().saturating_mul(MOST_GROWTH).saturating_add(64).min(left);
 +    let most = body.len().saturating_mul(MOST_GROWTH).saturating_add(64);
      let mut room = most.min(512);
+     let mut content = Vec::new();
      loop {
-         let mut content = vec![0u8; room];

@@ -126,10 +126,10 @@ fn finish(previous: u8) -> u8
 
 /// One role for each byte before the first syntax error, and zero or the reason.
 #[total]
-fn boundaries(bytes: &[u8]) -> (Vec<u8>, u8)
+fn boundaries(bytes: &[u8], mut roles: Vec<u8>) -> (Vec<u8>, u8)
     ensures { result ≡ specs.walk 0 [] bytes.now }
 {
-    let mut roles = Vec::with_capacity(bytes.len());
+    roles.clear();
     let mut previous = 0;
     for &b in bytes {
         let role = next(previous, b);
@@ -198,10 +198,10 @@ fn duplicate(bytes: &[u8], roles: &[u8]) -> Option<usize>
 }
 
 #[total]
-fn scan(bytes: &[u8]) -> (Vec<u8>, usize, u8)
+fn scan(bytes: &[u8], buffer: Vec<u8>) -> (Vec<u8>, usize, u8)
     ensures { specs.Verdict bytes.now result }
 {
-    let (roles, reason) = boundaries(bytes);
+    let (roles, reason) = boundaries(bytes, buffer);
     let (at, code) = match duplicate(bytes, &roles) {
         Some(i) => (i, 12),
         None => (roles.len(), reason),
@@ -239,7 +239,18 @@ pub fn read(bytes: &[u8]) -> Result<Vec<u8>, Refusal>
     ensures taken { (roles : _) → specs.Reading bytes.now roles → result ≡ Ok roles }
     ensures stop { (r : _) → result ≡ Err r → specs.Stops bytes.now r.at (specs.code r.fault) }
 {
-    let (roles, at, code) = scan(bytes);
+    read_in(bytes, Vec::with_capacity(bytes.len()))
+}
+
+/// Like `read`, reusing the supplied buffer. Callers can reserve one byte per
+/// input byte before reading and report an allocation failure themselves.
+#[total]
+pub fn read_in(bytes: &[u8], buffer: Vec<u8>) -> Result<Vec<u8>, Refusal>
+    ensures good { (roles : _) → result ≡ Ok roles → specs.Reading bytes.now roles }
+    ensures taken { (roles : _) → specs.Reading bytes.now roles → result ≡ Ok roles }
+    ensures stop { (r : _) → result ≡ Err r → specs.Stops bytes.now r.at (specs.code r.fault) }
+{
+    let (roles, at, code) = scan(bytes, buffer);
     if code == 0 { Ok(roles) } else { Err(Refusal { at, fault: fault(code) }) }
 }
 

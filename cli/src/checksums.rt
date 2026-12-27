@@ -33,7 +33,9 @@ impl Crc {
 }
 
 fn tables(polynomial: u64) -> Vec<[u64; 256]> {
-    let mut tables = vec![[0u64; 256]; 8];
+    let mut tables = Vec::new();
+    if tables.try_reserve_exact(8).is_err() { crate::out_of_memory(); }
+    tables.resize(8, [0u64; 256]);
     for b in 0..256usize {
         let mut x = b as u64;
         for _ in 0..8 { x = if x & 1 == 1 { (x >> 1) ^ polynomial } else { x >> 1 }; }

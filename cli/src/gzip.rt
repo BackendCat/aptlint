@@ -25,7 +25,12 @@ pub fn unpack(packed: &[u8]) -> Result<Vec<u8>, String> {
         if little(&trailer[..4]) != crc.sum(&member) || little(&trailer[4..]) != member.len() as u64 & 0xFFFFFFFF {
             return Err(String::from(DAMAGED));
         }
-        if content.is_empty() { content = member; } else { content.extend_from_slice(&member); }
+        if content.is_empty() {
+            content = member;
+        } else {
+            if content.try_reserve(member.len()).is_err() { crate::out_of_memory(); }
+            content.extend_from_slice(&member);
+        }
         rest = &body[read + 8..];
         // Some publishers fill the file up with zeros, and gzip and APT take that.
         if rest.iter().all(|&b| b == 0) { return Ok(content); }
@@ -54,20 +59,41 @@ fn body<'a>(packed: &'a [u8], crc: &Crc) -> Option<&'a [u8]> {
     packed.get(at..)
 }
 
+fn check_table_space() {
+    // The deflate decoder allocates its code tables on first use. Check
+    // space for their largest arrays before handing the input to it.
+    let mut steps = Vec::<u8>::new();
+    let mut distances = Vec::<u8>::new();
+    if steps.try_reserve_exact(8 << 12).is_err() || distances.try_reserve_exact(8 << 10).is_err() {
+        crate::out_of_memory();
+    }
+}
+
 /// The content of a member, and how many bytes of the body it took.
 fn inflated(body: &[u8], left: usize) -> Result<(Vec<u8>, usize), &'static str> {
-    // The tail includes every later member. Its last four bytes describe only the last one.
-    // Start small and grow fourfold to keep allocation proportional to this member's output.
+    // Only the last member without padding has its size at the end of the file.
+    // Try that size once when growth would cross it. A wrong hint can only add
+    // one retry and never makes a small member pay for the rest of the file.
+    let hint = little(&body[body.len().saturating_sub(4)..]) as usize;
     let most = body.len().saturating_mul(MOST_GROWTH).saturating_add(64).min(left);
     let mut room = most.min(512);
+    let mut content = Vec::new();
     loop {
-        let mut content = vec![0u8; room];
+        if content.try_reserve_exact(room - content.len()).is_err() { crate::out_of_memory(); }
+        content.resize(room, 0u8);
+        check_table_space();
         match inflate(body, &mut content) {
             Ok((written, read)) => {
                 content.truncate(written);
                 return Ok((content, read));
             }
-            Err(Error::TooSmall) if room < most => room = room.saturating_mul(4).min(most),
+            Err(Error::TooSmall) if room < most => {
+                // A later member or zero padding can hide the size. Limit the
+                // unused space in large buffers even then.
+                let next = if room < 8 << 20 { room * 4 } else { room + room / 2 };
+                let next = next.min(most);
+                room = if room < hint && hint < next { hint } else { next };
+            }
             Err(Error::TooSmall) if room == left => return Err(TOO_LARGE),
             Err(_) => return Err(DAMAGED),
         }
