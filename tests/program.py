@@ -481,16 +481,22 @@ An index is copied from the control files in the .deb files. Repair or remove th
         yield b"a" * 300000 + chance.randbytes(70000) + b"ab" * 100000
         yield BASE * 3000
 
-    def equal(self, run):
-        # `test_an_old_packed_form` holds the words of this message.
-        return run.returncode in (0, 1) and b": this is not what Packages holds." not in run.stderr
+    def check_equal(self, plain, run, name):
+        # A refusal must be caused by the plain input, with exactly the same diagnostics.
+        self.assertEqual(run.returncode, plain.returncode, run)
+        self.assertEqual(run.stderr, plain.stderr)
+        if plain.returncode == 0:
+            self.assertEqual(run.stdout, plain.stdout.rstrip(b"\n") + b", the same in " + name.encode() + b"\n")
+        else:
+            self.assertEqual(plain.returncode, 1, plain)
+            self.assertRegex(plain.stderr, rb"^Packages:[0-9]+: package ")
+            self.assertFalse(run.stdout)
 
     def same(self, packed, content, name):
-        """The program compares the unpacked bytes with the plain file, so equal means unpacked right."""
+        """The program compares the unpacked bytes with the plain file."""
         self.put("Packages", content)
         self.put(name, packed)
-        run = self.run_on("Packages", name)
-        self.assertTrue(self.equal(run), run.stderr)
+        self.check_equal(self.run_on("Packages"), self.run_on("Packages", name), name)
         (self.folder / name).unlink()
 
     def test_gzip_as_others_write_it(self):
@@ -605,8 +611,10 @@ An index is copied from the control files in the .deb files. Repair or remove th
         # Random bytes don't get smaller, so xz stores them as they are, and only its check value shows a change.
         for content in [b"".join(BASE.replace(b"1.0", b"%d" % i) for i in range(40)), chance.randbytes(3000)]:
             self.put("Packages", content)
+            plain = self.run_on("Packages")
             for suffix, pack in FORMS[1:]:
                 whole = pack(content)
+                self.same(whole, content, "Packages" + suffix)
                 for _ in range(300):
                     broken = bytearray(whole)
                     if chance.random() < 0.3:
@@ -615,7 +623,8 @@ An index is copied from the control files in the .deb files. Repair or remove th
                         broken[chance.randrange(len(broken))] ^= 1 << chance.randrange(8)
                     self.put("Packages" + suffix, bytes(broken))
                     run = self.run_on("Packages", "Packages" + suffix)
-                    self.assertTrue(run.returncode == 2 or self.equal(run), (run, broken))
+                    if run.returncode != 2:
+                        self.check_equal(plain, run, "Packages" + suffix)
 
     def test_growth(self):
         """A small file may not fill the memory. Up to 512 MiB of content are read, as one member or as two."""
