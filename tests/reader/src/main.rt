@@ -23,7 +23,7 @@ fn main() {
     for item in bytes.split(|b| *b == 255) {
         match read(item) {
             Ok(roles) => show(item, &roles),
-            Err(refusal) => println!("-{} {}", line(item, refusal.at), number(refusal.fault)),
+            Err(refusal) => println!("-{} {} {}", line(item, refusal.at), number(refusal.fault), refusal.at),
         }
     }
 }

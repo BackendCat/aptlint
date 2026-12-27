@@ -4,26 +4,29 @@ import re
 import subprocess
 import sys
 
-HEADER = re.compile(rb"[!-9;-~]+:")
+HEADER = re.compile(rb"[!-9;-~]+")
 CONTROL = re.compile(rb"[\x00-\x08\x0b-\x1f\x7f]")
 
 
 def bad_content(content):
-    """The number of the first fault in a value, or 0."""
+    """The offset and reason of the first fault in a value, if any."""
     places = [(found.start(), 11) for found in [CONTROL.search(content)] if found]
     try:
         content.decode()
     except UnicodeError as error:
         places.append((error.start, 13))
-    return min(places)[1] if places else 0
+    return min(places) if places else None
 
 
 def model(data):
-    """The roles as text, or the line of the first fault and its number."""
+    """The roles as text, or the first fault as a line, reason and byte offset."""
     trace = "+"
     seen = set()
     lines = data.split(b"\n")
+    offset = 0
     for number, line in enumerate(lines, 1):
+        start = offset
+        offset += len(line) + 1
         end = number < len(lines)
         if not line:
             if end:
@@ -32,27 +35,29 @@ def model(data):
             continue
         if line.startswith((b" ", b"\t")):
             if not seen:
-                return number, 7
+                return number, 7, start
             padding = "6"
             content = line
         else:
             if line.startswith((b":", b"#", b"-")) or not 32 < line[0] < 127:
-                return number, 8
-            if not HEADER.match(line):
-                return number, 9
+                return number, 8, start
+            colon = HEADER.match(line).end()
+            if line[colon:colon + 1] != b":":
+                return number, 9, start + colon
             name, content = line.split(b":", 1)
             if name.lower() in seen:
-                return number, 12
+                return number, 12, start + colon
             seen.add(name.lower())
             trace += "1" + "2" * (len(name) - 1) + "3"
             padding = "3"
 
         fault = bad_content(content)
         if fault:
-            return number, fault
+            at, reason = fault
+            return number, reason, start + len(line) - len(content) + at
         body = content.lstrip(b" \t")
         if padding == "6" and not body:
-            return number, 10
+            return number, 10, start + len(line)
         trace += padding * (len(content) - len(body)) + "4" * len(body)
         if end:
             trace += "5"
@@ -86,7 +91,7 @@ def check(command):
             result = tuple(map(int, trace[1:].split()))
         if result != expected:
             raise AssertionError((data, trace, expected))
-    print(len(inputs), "examples,", accepted, "exact traces,", len(inputs) - accepted, "refusals with line and reason")
+    print(len(inputs), "examples,", accepted, "exact traces,", len(inputs) - accepted, "refusals with line, reason and offset")
 
 
 if __name__ == "__main__":
