@@ -264,6 +264,14 @@ An index is copied from the control files in the .deb files. Repair or remove th
         self.put(name, b"x")
         self.assertNotIn("\x1b", self.expect(1, name))
 
+    def test_direction_controls_in_messages(self):
+        controls = "\u061c\u200e\u200f\u2028\u2029\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+        name = "caf\u00e9" + controls + "index"
+        safe = "caf\u00e9" + "?" * len(controls) + "index"
+        self.put(name, b"x")
+        self.assertIn(safe, self.expect(1, name))
+        self.assertIn(safe, self.check(name.encode(), 1))
+
     def test_nothing_at_all(self):
         for content in [b"", b"\n\n", gzip.compress(b""), lzma.compress(b"")]:
             self.assertIn("no package", self.check(content, 1))

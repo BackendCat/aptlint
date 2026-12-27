@@ -2,11 +2,15 @@
 
 const MOST_LETTERS: usize = 72;
 
-/// Control bytes could change a terminal, so they become `?`.
+/// Keep each diagnostic on one line and prevent text from reversing its surroundings.
 pub fn shown(bytes: &[u8]) -> String {
     let mut out = String::new();
     for letter in String::from_utf8_lossy(bytes).chars() {
-        out.push(if letter.is_control() { '?' } else { letter });
+        let code = letter as u32;
+        let direction = code == 0x061c || code == 0x200e || code == 0x200f
+            || (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
+        let separator = code == 0x2028 || code == 0x2029;
+        out.push(if letter.is_control() || direction || separator { '?' } else { letter });
     }
     out
 }
