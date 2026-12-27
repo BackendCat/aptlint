@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
+
+- Check each gzip header CRC and read long chains of members in linear time.
+- Report nonregular indexes and count overlapping inputs correctly.
 
 - An index could pass with different packages for the same Debian version
   if the version numbers were written differently. Conflicts such as

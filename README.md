@@ -91,12 +91,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
-          file=aptlint-0.3.1-linux-x86_64.tar.gz
-          curl -qfsSL -O "https://github.com/BackendCat/aptlint/releases/download/v0.3.1/$file"
-          gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.3.1 \
+          file=aptlint-0.3.2-linux-x86_64.tar.gz
+          curl -qfsSL -O "https://github.com/BackendCat/aptlint/releases/download/v0.3.2/$file"
+          gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.3.2 \
             --signer-workflow BackendCat/aptlint/.github/workflows/release.yml
           tar -xf "$file"
-          ./aptlint-0.3.1-linux-x86_64/aptlint --staged --contents "$GITHUB_WORKSPACE/stage"
+          ./aptlint-0.3.2-linux-x86_64/aptlint --staged --contents "$GITHUB_WORKSPACE/stage"
 ```
 
 For indexes alone, replace the last step with the following one. Look in the job summary for the broken line.
@@ -120,7 +120,7 @@ The proved build is for x86-64-v3 Linux.
 [Mac, ARM Linux and older PCs](docs/portable.md) have optional `-unproved` downloads.
 Unproved means this build lacks Rattle's compiler proof.
 Sign in to GitHub CLI. Set `file` as in [Download and check](docs/portable.md#download-and-check), then run
-`gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.3.1 --signer-workflow BackendCat/aptlint/.github/workflows/unproved.yml`.
+`gh attestation verify "$file" --repo BackendCat/aptlint --source-ref refs/tags/v0.3.2 --signer-workflow BackendCat/aptlint/.github/workflows/unproved.yml`.
 
 ### Proved build
 
@@ -130,10 +130,10 @@ The last line gives it a small index with the same mistake:
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.3.1/aptlint-0.3.1-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c aptlint-0.3.1-linux-x86_64.tar.gz.sha256 &&
-  tar -xf aptlint-0.3.1-linux-x86_64.tar.gz &&
-  cd ./aptlint-0.3.1-linux-x86_64 &&
+curl -fLO "https://github.com/BackendCat/aptlint/releases/download/v0.3.2/aptlint-0.3.2-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c aptlint-0.3.2-linux-x86_64.tar.gz.sha256 &&
+  tar -xf aptlint-0.3.2-linux-x86_64.tar.gz &&
+  cd ./aptlint-0.3.2-linux-x86_64 &&
   ./aptlint - < examples/Packages
 ```
 
@@ -149,7 +149,7 @@ An index is copied from the control files...
 On Debian or Ubuntu, `./aptlint /var/lib/apt/lists/*_Packages` checks uncompressed indexes that APT has already fetched.
 If APT stores only `.lz4` copies, the pattern matches nothing. Use a plain, gzip or xz index from the repository instead. `sudo install aptlint /usr/local/bin/` puts it on your path.
 
-After signing in, run `gh attestation verify aptlint-0.3.1-linux-x86_64.tar.gz --repo BackendCat/aptlint` where you began.
+After signing in, run `gh attestation verify aptlint-0.3.2-linux-x86_64.tar.gz --repo BackendCat/aptlint` where you began.
 
 ## Use
 
@@ -158,7 +158,7 @@ After signing in, run `gh attestation verify aptlint-0.3.1-linux-x86_64.tar.gz -
 | `aptlint --staged --contents ROOT` | Checks paths, sizes and package contents against the indexes in a complete local repository. |
 | `aptlint --staged ROOT` | Checks the indexes, package paths and sizes without reading package contents. |
 | `aptlint FOLDER` | Checks every `Packages`, `Packages.gz` and `Packages.xz` in the folder and below. |
-| `aptlint FILE...` | Checks these files. |
+| `aptlint FILE...` | Checks the named files. A named pipe waits for its writer. Use `-` for a stream. |
 | `aptlint - < Packages` | Checks standard input. In a pipeline set `-o pipefail` to catch generator failures. |
 
 | Status | |
