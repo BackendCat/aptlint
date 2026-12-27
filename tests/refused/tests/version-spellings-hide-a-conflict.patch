@@ -1,7 +1,7 @@
 --- a/src/packages.rt
 +++ b/src/packages.rt
 @@ -107,3 +107,3 @@
-         key.extend_from_slice(record.package);
+         for &b in record.package { key.push(b.to_ascii_lowercase()); }
 -        version_key(&mut key, record.version);
 +        key.push(0); key.extend_from_slice(record.version);
          key.push(0);

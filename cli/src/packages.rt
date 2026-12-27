@@ -108,7 +108,7 @@ pub fn check(bytes: &[u8], root: Option<&PathBuf>, contents: bool) -> (usize, Pr
         let mut key = Vec::new();
         let length = record.package.len() + record.version.len() + record.architecture.len() + 4;
         if key.try_reserve_exact(length).is_err() || seen.try_reserve(1).is_err() { crate::out_of_memory(); }
-        key.extend_from_slice(record.package);
+        for &b in record.package { key.push(b.to_ascii_lowercase()); }
         version_key(&mut key, record.version);
         key.push(0);
         key.extend_from_slice(record.architecture);
@@ -341,8 +341,8 @@ fn difference(bytes: &[u8], roles: &[u8], one: usize, other: usize) -> Option<St
     let mut left = fields(bytes, roles, one);
     for (name, value) in fields(bytes, roles, other) {
         match left.remove(&name) {
-            // The keys already agree on the version, whatever its spelling.
-            Some(before) if before == value || &name[..] == b"version" => {}
+            // APT folds the package name. The keys already compare it and the version.
+            Some(before) if before == value || &name[..] == b"version" || &name[..] == b"package" => {}
             _ => return Some(crate::text::shown(&name)),
         }
     }

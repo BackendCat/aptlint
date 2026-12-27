@@ -158,6 +158,13 @@ An index is copied from the control files in the .deb files. Repair or remove th
         for name in [b"Built-Using", b"Section", b"X-Depends"]:
             self.check(before_depends(name + b": needed,, other"))
 
+    def test_package_case_in_conflicts(self):
+        alias = BASE.replace(b"Package: example", b"Package: Example")
+        self.check(BASE + alias)
+        changed = alias.replace(b"needed", b"other")
+        for pair in [BASE + changed, changed + BASE]:
+            self.assertIn("another depends", self.check(pair, 1))
+
     def test_same_version_twice(self):
         for field, other in [(b"example", b"second"), (b"1.0", b"1.1"), (b"amd64", b"all")]:
             self.check(BASE + BASE.replace(field, other).replace(b"needed", b"else"))
