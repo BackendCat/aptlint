@@ -65,6 +65,21 @@ class Program(Contents, unittest.TestCase):
         self.expect(0, "root", "root/Packages")
         self.expect(0, "root", "root")
 
+    def test_aliases_of_one_index(self):
+        self.put("root/Packages", BASE)
+        self.put("root/Packages.gz", gzip.compress(BASE.replace(b"1.0", b"1.1")))
+        (self.folder / "alias").symlink_to("root")
+        for other in ["./root/Packages.gz", "alias/Packages.gz", self.folder / "root/Packages.gz"]:
+            self.assertIn("not what", self.expect(1, "root/Packages", other))
+        (self.folder / "root/Packages.gz").rename(self.folder / "packed")
+        (self.folder / "root/Packages.gz").symlink_to("../packed")
+        self.assertIn("not what", self.expect(1, "root"))
+        self.put("other/Packages.gz", gzip.compress(BASE.replace(b"1.0", b"1.1")))
+        self.expect(0, "root/Packages", "other/Packages.gz")
+        self.put("root/Packages.gz", gzip.compress(BASE))
+        run = self.run_on("root", "alias", "./root/Packages")
+        self.assertEqual((run.returncode, run.stdout), (0, b"root/Packages: 1 package, the same in Packages.gz\n"))
+
     def test_good_records(self):
         for content in [BASE, BASE.rstrip(), b"\n\n" + BASE + b"\n" + BASE,
                         before_depends(b"\tDepends: part of description\n .\n \xc3\xa9"),

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 /// One index in the forms it is there in, such as `Packages` and `Packages.gz`.
 pub struct Index {
-    /// The path without `.gz` and `.xz`.
+    /// The real parent and original file name without `.gz` and `.xz`.
     stem: Vec<u8>,
     pub files: Vec<PathBuf>,
 }
@@ -31,7 +31,10 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
     let failed = |error: std::io::Error| format!("{}: {}", shown(argument.as_os_str().as_bytes()), error);
     let status = fs::metadata(&path).map_err(failed)?;
     if !status.is_dir() {
-        put(path, found);
+        let parent = path.as_path().parent().unwrap_or(Path::new("."));
+        let folder = if parent.as_os_str().as_bytes().is_empty() { Path::new(".") } else { parent };
+        let real = fs::canonicalize(folder).map_err(failed)?;
+        put(path, &real, found);
         return Ok(());
     }
 
@@ -54,7 +57,7 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
         let seen = visited.contains(&real);
         if seen && (!required || checked_links.contains(&real)) { continue; }
         if required { checked_links.push(real.clone()); }
-        if !seen { visited.push(real); }
+        if !seen { visited.push(real.clone()); }
 
         let mut names: Vec<Vec<u8>> = Vec::new();
         for entry in fs::read_dir(&folder).map_err(failed)? {
@@ -95,7 +98,7 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
                 }
                 any_index = true;
                 readable = true;
-                if !seen { put(path, found); }
+                if !seen { put(path, &real, found); }
             } else if unsupported {
                 unreadable = Some(path);
             }
@@ -114,12 +117,15 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
     Ok(())
 }
 
-fn put(path: PathBuf, found: &mut Vec<Index>) {
-    let whole = path.as_os_str().as_bytes();
+fn put(path: PathBuf, folder: &PathBuf, found: &mut Vec<Index>) {
+    // A link named Packages.gz still belongs with Packages in this folder.
+    let name = path.as_path().file_name().unwrap();
+    let full = folder.join(name);
+    let whole = full.as_os_str().as_bytes();
     let stem = whole.strip_suffix(b".gz").or_else(|| whole.strip_suffix(b".xz")).unwrap_or(whole).to_vec();
     for index in found.iter_mut() {
         if index.stem == stem {
-            if !index.files.contains(&path) { index.files.push(path); }
+            if !index.files.iter().any(|file| file.as_path().file_name() == Some(name)) { index.files.push(path); }
             return;
         }
     }

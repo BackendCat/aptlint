@@ -5,4 +5,4 @@
          let seen = visited.contains(&real);
 -        if seen && (!required || checked_links.contains(&real)) { continue; }
          if required { checked_links.push(real.clone()); }
-         if !seen { visited.push(real); }
+         if !seen { visited.push(real.clone()); }
