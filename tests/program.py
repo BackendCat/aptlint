@@ -104,6 +104,19 @@ class Program(Contents, unittest.TestCase):
         self.assertEqual(self.run_on(".").stdout, b"./Packages: 2 packages, the same in Packages.gz\n")
         self.assertEqual(self.run_on("-", given=BASE).stdout, b"standard input: 1 package\n")
 
+    def test_no_count_for_incomplete_copies(self):
+        self.put("good/Packages", BASE)
+        self.put("bad/Packages", BASE)
+        self.put("bad/Packages.gz", b"cut")
+        for paths in [("bad",), ("bad/Packages.gz", "bad/Packages")]:
+            run = self.run_on(*paths, "good")
+            self.assertEqual((run.returncode, run.stdout), (2, b"good/Packages: 1 package\n"))
+        sibling = self.folder / "bad/Packages.gz"
+        sibling.unlink()
+        sibling.symlink_to("missing")
+        run = self.run_on("bad")
+        self.assertEqual((run.returncode, run.stdout), (2, b""))
+
     def test_no_count_beside_a_problem(self):
         self.put("Packages", BASE)
         for content in [BASE + b"Broken\n", BASE.replace(b"Size: 17", b"Size: x")]:

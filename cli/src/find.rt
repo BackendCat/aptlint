@@ -64,7 +64,8 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
             names.push(entry.map_err(failed)?.file_name().as_os_str().as_bytes().to_vec());
         }
         names.sort();
-        let (mut readable, mut unreadable) = (false, None);
+        let mut copies = Vec::new();
+        let mut unreadable = None;
         let mut below = Vec::new();
         for name in &names {
             let path = folder.join(OsStr::from_bytes(name));
@@ -97,17 +98,20 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
                     }
                 }
                 any_index = true;
-                readable = true;
-                if !seen { put(path, &real, found); }
+                copies.push(path);
             } else if unsupported {
                 unreadable = Some(path);
             }
         }
-        if let (false, Some(path)) = (readable, unreadable) {
+        if let (false, Some(path)) = (!copies.is_empty(), unreadable) {
             return Err(format!(
                 "{}: this kind of compression can't be read here. Unpack it and check Packages itself",
                 shown(path.as_os_str().as_bytes())
             ));
+        }
+        // A broken sibling must not leave a partial index in the list.
+        if !seen {
+            for path in copies { put(path, &real, found); }
         }
         while let Some(path) = below.pop() { waiting.push((path, required)); }
     }

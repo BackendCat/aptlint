@@ -182,6 +182,7 @@ fn standard_input(totals: &mut Totals) {
 /// The first form of the index is checked, and the others have to be the same. Only an index in order gets a line on standard output.
 fn check(index: &Index, totals: &mut Totals, root: Option<&PathBuf>, contents: bool) {
     let before = totals.problems;
+    let unread = totals.unread;
     let mut first: Option<(String, Vec<u8>)> = None;
     let mut others = String::new();
     let mut packages = 0;
@@ -211,7 +212,7 @@ fn check(index: &Index, totals: &mut Totals, root: Option<&PathBuf>, contents: b
             }
         }
     }
-    if totals.problems > before { return; }
+    if totals.problems > before || totals.unread > unread { return; }
     if let Some((name, _)) = &first {
         say(&format!("{}: {}{}\n", name, counted(packages, "package"), others));
     }
