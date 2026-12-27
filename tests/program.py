@@ -65,6 +65,14 @@ class Program(Contents, unittest.TestCase):
         self.expect(0, "root", "root/Packages")
         self.expect(0, "root", "root")
 
+    def test_index_order_across_aliases(self):
+        for name in ("one", "two", "three"):
+            self.put(name + "/Packages", BASE)
+        (self.folder / "alias").symlink_to("one")
+        run = self.run_on("two", "alias/Packages", "one", "three", "./two/Packages")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout, b"two/Packages: 1 package\nalias/Packages: 1 package\nthree/Packages: 1 package\n")
+
     def test_aliases_of_one_index(self):
         self.put("root/Packages", BASE)
         self.put("root/Packages.gz", gzip.compress(BASE.replace(b"1.0", b"1.1")))

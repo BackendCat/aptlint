@@ -1,8 +1,6 @@
 --- a/src/find.rt
 +++ b/src/find.rt
-@@ -53,5 +53,4 @@
-         // Check the links again through dists, but count each index once.
-         let seen = visited.contains(&real);
--        if seen && (!required || checked_links.contains(&real)) { continue; }
-         if required { checked_links.push(real.clone()); }
-         if !seen { visited.push(real.clone()); }
+@@ -58,3 +58,2 @@
+         let seen = previous.is_some();
+-        if seen && (!required || previous == Some(&true)) { continue; }
+         visited.insert(key, required);

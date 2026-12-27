@@ -1,14 +1,13 @@
 //! The indexes that a path stands for.
 
 use crate::text::shown;
+use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 /// One index in the forms it is there in, such as `Packages` and `Packages.gz`.
 pub struct Index {
-    /// The real parent and original file name without `.gz` and `.xz`.
-    stem: Vec<u8>,
     pub files: Vec<PathBuf>,
 }
 
@@ -26,7 +25,8 @@ fn in_dists(path: &PathBuf) -> bool {
     false
 }
 
-pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, contents: bool) -> Result<(), String> {
+pub fn add(argument: &OsString, found: &mut Vec<Index>, positions: &mut HashMap<Vec<u8>, usize>,
+           root: Option<&PathBuf>, contents: bool) -> Result<(), String> {
     let path = PathBuf::from(argument.clone());
     let failed = |error: std::io::Error| format!("{}: {}", shown(argument.as_os_str().as_bytes()), error);
     let status = fs::metadata(&path).map_err(failed)?;
@@ -34,14 +34,13 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
         let parent = path.as_path().parent().unwrap_or(Path::new("."));
         let folder = if parent.as_os_str().as_bytes().is_empty() { Path::new(".") } else { parent };
         let real = fs::canonicalize(folder).map_err(failed)?;
-        put(path, &real, found);
+        put(path, &real, found, positions);
         return Ok(());
     }
 
     let mut any_index = false;
     // Links can lead in circles and to the same folder twice.
-    let mut visited: Vec<PathBuf> = Vec::new();
-    let mut checked_links: Vec<PathBuf> = Vec::new();
+    let mut visited: HashMap<Vec<u8>, bool> = HashMap::new();
     let mut waiting = vec![(path, root.is_some())];
     while let Some((folder, parent_required)) = waiting.pop() {
         let failed = |error: std::io::Error| format!("{}: {}", shown(folder.as_os_str().as_bytes()), error);
@@ -54,10 +53,11 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
         let required = parent_required || in_dists(&folder) || in_dists(&real);
         // An earlier alias outside dists may have skipped a dangling suite.
         // Check the links again through dists, but count each index once.
-        let seen = visited.contains(&real);
-        if seen && (!required || checked_links.contains(&real)) { continue; }
-        if required { checked_links.push(real.clone()); }
-        if !seen { visited.push(real.clone()); }
+        let key = real.as_os_str().as_bytes().to_vec();
+        let previous = visited.get(&key);
+        let seen = previous.is_some();
+        if seen && (!required || previous == Some(&true)) { continue; }
+        visited.insert(key, required);
 
         let mut names: Vec<Vec<u8>> = Vec::new();
         for entry in fs::read_dir(&folder).map_err(failed)? {
@@ -111,7 +111,7 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
         }
         // A broken sibling must not leave a partial index in the list.
         if !seen {
-            for path in copies { put(path, &real, found); }
+            for path in copies { put(path, &real, found, positions); }
         }
         while let Some(path) = below.pop() { waiting.push((path, required)); }
     }
@@ -121,17 +121,18 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
     Ok(())
 }
 
-fn put(path: PathBuf, folder: &PathBuf, found: &mut Vec<Index>) {
+fn put(path: PathBuf, folder: &PathBuf, found: &mut Vec<Index>, positions: &mut HashMap<Vec<u8>, usize>) {
     // A link named Packages.gz still belongs with Packages in this folder.
     let name = path.as_path().file_name().unwrap();
     let full = folder.join(name);
     let whole = full.as_os_str().as_bytes();
     let stem = whole.strip_suffix(b".gz").or_else(|| whole.strip_suffix(b".xz")).unwrap_or(whole).to_vec();
-    for index in found.iter_mut() {
-        if index.stem == stem {
-            if !index.files.iter().any(|file| file.as_path().file_name() == Some(name)) { index.files.push(path); }
-            return;
-        }
+    // Keep discovery order for the report, even across overlapping arguments.
+    if let Some(&position) = positions.get(&stem) {
+        let index = &mut found[position];
+        if !index.files.iter().any(|file| file.as_path().file_name() == Some(name)) { index.files.push(path); }
+    } else {
+        positions.insert(stem, found.len());
+        found.push(Index { files: vec![path] });
     }
-    found.push(Index { stem, files: vec![path] });
 }
