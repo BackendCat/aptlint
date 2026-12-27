@@ -5,6 +5,7 @@
 # Run tests/refused/run.sh --check to test patch contexts without building.
 # RATTLE_BUILD is the command that builds a label, and MODULE goes before the label if another workspace builds it.
 set -euo pipefail
+unset CDPATH
 cd "$(dirname "$0")/../.."
 
 if [[ ${1:-} == --check ]]; then

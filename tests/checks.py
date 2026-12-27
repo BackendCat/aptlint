@@ -24,6 +24,20 @@ class Checks(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, f"exited {code}"):
                         refuses("aptlint", "index")
 
+    def test_script_directories(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for script in ["tests/archive.sh", "tests/refused/run.sh"]:
+                with self.subTest(script=script):
+                    for name in ("right", "wrong"):
+                        (root / name / script).parent.mkdir(parents=True, exist_ok=True)
+                    # Stop as soon as the script has chosen the tree to test.
+                    before, cd = (ROOT / script).read_text().split('cd "$(dirname', 1)
+                    (root / "right" / script).write_text(before + 'cd "$(dirname' + cd.splitlines()[0] + "\npwd\n")
+                    run = subprocess.run(["bash", script], cwd=root / "right", capture_output=True,
+                                         env=os.environ | {"CDPATH": str(root / "wrong")}, timeout=10, check=True)
+                    self.assertEqual(run.stdout.decode().splitlines(), [str(root / "right")])
+
     def test_release_checkout(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
