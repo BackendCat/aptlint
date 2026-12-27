@@ -1,7 +1,7 @@
 --- a/src/gzip.rt
 +++ b/src/gzip.rt
 @@ -22,7 +22,7 @@
-         let body = body(rest).ok_or(DAMAGED)?;
+         let body = body(rest, &crc).ok_or(DAMAGED)?;
          let (member, read) = inflated(body, MOST_CONTENT - content.len())?;
          let trailer = body.get(read..read + 8).ok_or(DAMAGED)?;
 -        if little(&trailer[..4]) != crc.sum(&member) || little(&trailer[4..]) != member.len() as u64 & 0xFFFFFFFF {

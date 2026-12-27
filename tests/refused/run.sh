@@ -2,9 +2,22 @@
 # Plants one bug after another in a copy of the code. Each patch in `proofs/` has to be refused by the proved build, and each
 # in `tests/` has to build and then make `tests/program.py` fail. The copy as it is has to pass, or that would say nothing.
 # Usage: tests/refused/run.sh [PATCH...]
+# Run tests/refused/run.sh --check to test patch contexts without building.
 # RATTLE_BUILD is the command that builds a label, and MODULE goes before the label if another workspace builds it.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+
+if [[ ${1:-} == --check ]]; then
+  for patch in tests/refused/{proofs,tests}/*.patch; do
+    dir=.
+    if [[ $patch == tests/refused/tests/* ]]; then dir=cli; fi
+    patch --dry-run --batch --forward --fuzz=0 --quiet -d "$dir" -p1 < "$patch" || {
+      echo "Check the context in $patch" >&2
+      exit 1
+    }
+  done
+  exit 0
+fi
 
 build=${RATTLE_BUILD:-bazel build --noshow_progress}
 work=tests/refused/work

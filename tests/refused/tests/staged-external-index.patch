@@ -1,7 +1,7 @@
 --- a/src/find.rt
 +++ b/src/find.rt
-@@ -65,5 +65,5 @@
-                     }
+@@ -90,5 +90,5 @@
+                     let label = shown(path.as_os_str().as_bytes());
                      let target = fs::canonicalize(&path).map_err(|error| format!("{}: {}", label, error))?;
 -                    if !target.as_path().starts_with(root) {
 +                    if false {

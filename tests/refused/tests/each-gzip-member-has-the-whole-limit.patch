@@ -3,7 +3,7 @@
 @@ -20,7 +20,7 @@
      let mut rest = packed;
      loop {
-         let body = body(rest).ok_or(DAMAGED)?;
+         let body = body(rest, &crc).ok_or(DAMAGED)?;
 -        let (member, read) = inflated(body, MOST_CONTENT - content.len())?;
 +        let (member, read) = inflated(body, MOST_CONTENT)?;
          let trailer = body.get(read..read + 8).ok_or(DAMAGED)?;
