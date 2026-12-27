@@ -19,6 +19,16 @@ class Contents:
     def verify_contents(self, status):
         return self.expect(status, "--staged", "--contents", "stage")
 
+    def test_full_staged_path(self):
+        # The absolute path reaches the Linux limit although the relative name fits.
+        n = 4096 - len(os.fsencode((self.folder / "ss").resolve())) - 1
+        name = ("a" * 199 + "/") * ((n - 5) // 200) + "b" * ((n - 5) % 200 + 1) + ".deb"
+        self.put("s/Packages", record(b"abc", name))
+        self.put("s/" + name, b"abc")
+        self.expect(0, "--staged", "--contents", "s")
+        (self.folder / "s").rename(self.folder / "ss")
+        self.assertIn("shorten", self.expect(1, "--staged", "--contents", "ss"))
+
     def test_size_width(self):
         self.put("stage/file.deb", b"abc")
         for width, status in [(99, 0), (100, 1), (101, 1)]:

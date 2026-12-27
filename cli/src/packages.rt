@@ -140,6 +140,10 @@ fn staged(root: &PathBuf, name: &[u8], size: u64) -> Result<PathBuf, String> {
         return Err(String::from("Filename must be relative to the repository, without a parent directory"));
     }
     let path = root.join(OsStr::from_bytes(name));
+    // The Linux path limit includes the terminating zero.
+    if path.as_os_str().as_bytes().len() >= 4096 {
+        return Err(String::from("the full path is too long. Please shorten the staging path or Filename"));
+    }
     let missing = |error: std::io::Error| format!("cannot find the staged file named by Filename ({})", error);
     let real = std::fs::canonicalize(&path).map_err(missing)?;
     if !real.as_path().starts_with(root) {
