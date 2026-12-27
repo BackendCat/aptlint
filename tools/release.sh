@@ -5,6 +5,7 @@
 # PROGRAM is what a build with all proofs made. Without it, that build is done first.
 set -euo pipefail
 
+unset CDPATH
 cd "$(dirname "$0")/.."
 umask 022
 unset TAR_OPTIONS GZIP POSIXLY_CORRECT
@@ -13,7 +14,8 @@ version=$1
   echo "expected the version in MODULE.bazel" >&2
   exit 1
 }
-if [[ -n $(git status --porcelain) ]]; then
+changes=$(git status --porcelain)
+if [[ -n $changes ]]; then
   echo "there are changes without a commit, so nobody could make the same release" >&2
   exit 1
 fi

@@ -24,6 +24,32 @@ class Checks(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, f"exited {code}"):
                         refuses("aptlint", "index")
 
+    def test_release_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            other = root / "other"
+            for checkout in [root, other]:
+                (checkout / "tools").mkdir(parents=True)
+            for name in ["release.sh", "licenses.sh"]:
+                shutil.copy(ROOT / "tools" / name, root / "tools")
+            (root / "MODULE.bazel").write_text('    version = "1.2.3",\n')
+            git = root / "git"
+            git.write_text("#!/bin/sh\nexit 53\n")
+            git.chmod(0o755)
+            env = os.environ | {"PATH": folder + os.pathsep + os.environ["PATH"]}
+            for cdpath in ["", str(other)]:
+                with self.subTest(cdpath=cdpath):
+                    run = subprocess.run(["bash", "tools/release.sh", "1.2.3", "./missing"], cwd=root,
+                                         capture_output=True, env=env | {"CDPATH": cdpath}, timeout=10)
+                    self.assertEqual(run.returncode, 53, run)
+            # The first licence is enough to distinguish the two trees.
+            upstream = root / ".cache/upstream"
+            upstream.mkdir(parents=True)
+            (upstream / "LICENSE").write_text("From the intended source tree.\n")
+            run = subprocess.run(["bash", "tools/licenses.sh"], cwd=root, capture_output=True,
+                                 env=env | {"CDPATH": str(other)}, timeout=10)
+            self.assertIn(b"From the intended source tree.", run.stdout)
+
     def test_publisher(self):
         control = FAULTS[0][1]
         with self.assertRaisesRegex(RuntimeError, "127"):

@@ -5,6 +5,7 @@
 set -euo pipefail
 shopt -s lastpipe  # Keep the table of printed texts across pipelines.
 
+unset CDPATH
 cd "$(dirname "$0")/.."
 upstream=.cache/upstream
 
