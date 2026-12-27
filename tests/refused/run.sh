@@ -49,12 +49,22 @@ for patch in "$@"; do
   patch --quiet -d "$work" -p1 < "$patch"
   if [ "$kind" = proofs ]; then
     if builds proofs; then echo "accepted: $patch" >&2; failed=1; continue; fi
-    grep -q "doesn't prove" "$log" || { cat "$log" >&2; echo "$patch: refused, but not by a proof" >&2; failed=1; }
+    grep -q "doesn't prove" "$log" || { cat "$log" >&2; echo "$patch: refused, but not by a proof" >&2; failed=1; continue; }
   else
     builds tests || { cat "$log" >&2; echo "$patch doesn't build" >&2; failed=1; continue; }
-    if passes; then echo "not found by any test: $patch" >&2; failed=1; continue; fi
+    if passes; then
+      echo "not found by any test: $patch" >&2; failed=1; continue
+    else
+      status=$?
+    fi
+    if [ "$status" != 1 ] || ! grep -q '^FAIL: test_' "$log" || ! grep -q '^FAILED (failures=' "$log" || grep -q '^ERROR: ' "$log"; then
+      cat "$log" >&2
+      echo "$patch: the test run did not finish with an assertion failure" >&2
+      failed=1
+      continue
+    fi
   fi
-  if [ "$kind" = proofs ]; then why="doesn't prove"; else why="^(FAIL|ERROR): "; fi
+  if [ "$kind" = proofs ]; then why="doesn't prove"; else why="^FAIL: test_"; fi
   echo "found: $(basename "$patch" .patch): $(grep -m1 -E "$why" "$log" | cut -c1-110)"
 done
 exit $failed

@@ -1,6 +1,7 @@
 """Check the scripts which decide whether the tests passed."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -29,6 +30,28 @@ class Checks(unittest.TestCase):
             outcome(control, "exit 127")
         self.assertEqual(outcome(control, "> index"), "no packages")
         self.assertEqual(outcome(control, "exit 1"), "stops")
+
+    def test_interrupted_mutation(self):
+        patch_name = "tests/refused/tests/empty-repository-is-fine.patch"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ["cli", "src", "proofs", "specs"]:
+                shutil.copytree(ROOT / name, root / name)
+            (root / patch_name).parent.mkdir(parents=True)
+            for name in ["BUILD.bazel", patch_name, "tests/refused/run.sh"]:
+                shutil.copy(ROOT / name, root / name)
+            # A clean baseline, followed by the simulated outcome for the mutant.
+            fake = root / "python3"
+            fake.write_text('#!/bin/bash\n'
+                            'cmp -s cli/src/main.rt tests/refused/work/src/main.rt && exit 0\n'
+                            'echo "$REPORT"\nexit "$STATUS"\n')
+            fake.chmod(0o755)
+            env = os.environ | {"PATH": folder + os.pathsep + os.environ["PATH"], "RATTLE_BUILD": "/usr/bin/true"}
+            report = "FAIL: test_empty (Program.test_empty)\nFAILED (failures=1)"
+            for status, output, expected in [(130, report, 1), (1, "", 1), (1, report, 0)]:
+                run = subprocess.run([root / "tests/refused/run.sh", patch_name], cwd=root, capture_output=True,
+                                     env=env | {"STATUS": str(status), "REPORT": output}, timeout=15)
+                self.assertEqual(run.returncode, expected, run)
 
     def test_apt_failure_reaches_workflow(self):
         workflow = (ROOT / ".github/workflows/proved.yml").read_text()
