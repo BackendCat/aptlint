@@ -254,7 +254,7 @@ pub fn read_in(bytes: &[u8], buffer: Vec<u8>) -> Result<Vec<u8>, Refusal>
     if code == 0 { Ok(roles) } else { Err(Refusal { at, fault: fault(code) }) }
 }
 
-/// The number of the line that holds byte `at`, from 1. After the end it is that of the last line.
+/// One plus the number of line feeds before `at`, counting at most the bytes in the input.
 #[total]
 pub fn line(bytes: &[u8], at: usize) -> usize
     ensures { result ≡ 1 + specs.breaks at bytes.now }

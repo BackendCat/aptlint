@@ -1,6 +1,6 @@
 //! xz, after the description of the format (https://tukaani.org/xz/xz-file-format.txt, public domain) and the LZMA
-//! specification by Igor Pavlov (public domain). Each length and check value in the file is compared, so an error in here
-//! shows as a damaged file, and not as other content.
+//! specification by Igor Pavlov (public domain). The decoder compares lengths and checksums when present.
+//! An xz stream can omit the data checksum.
 
 use crate::checksums::Crc;
 use crate::unpack::{MOST_CONTENT, TOO_LARGE};

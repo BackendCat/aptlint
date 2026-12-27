@@ -219,6 +219,11 @@ An index is copied from the control files in the .deb files. Repair or remove th
                 else:
                     self.check(changed)
 
+    def test_report_limit_in_help(self):
+        self.assertIn(b"first 20", self.run_on("--help").stdout)
+        self.assertIn("and 30 more", self.check(b"".join(
+            BASE.replace(b"example", str(i).encode()).replace(b"Size: 17\n", b"") for i in range(50)), 1))
+
     def test_long_run_of_conflicts(self):
         message = self.check((BASE + BASE.replace(b"needed", b"else")) * 50, 1)
         self.assertEqual(message.count("stands in line"), 20)
@@ -650,6 +655,7 @@ An index is copied from the control files in the .deb files. Repair or remove th
                 self.put(name, content)
                 said = self.expect(status, name)
                 self.assertEqual("this unpacks to more than 512 MiB, so it was not read" in said, status == 2, said)
+                self.assertNotIn("No index is that large", said)
 
 
 if __name__ == "__main__":
