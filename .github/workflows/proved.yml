@@ -94,12 +94,15 @@ jobs:
           tar -xf .scratch/release/*.tar.gz -C "$RUNNER_TEMP"
           export APTLINT="$RUNNER_TEMP/aptlint-$VERSION-linux-x86_64/aptlint"
           sudo apt-get update && sudo apt-get install --yes apt-utils
+          python -B tests/checks.py
           python -B tests/program.py
           python -B tests/readme.py
           python -B tests/model.py bazel-bin/tests/reader/reader
 
       - name: APT of Debian stable goes wrong where docs/faults.md says so
-        run: APTLINT=bazel-bin/cli/cli python -B tests/apt.py debian:trixie-slim | tee "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -o pipefail
+          APTLINT=bazel-bin/cli/cli python -B tests/apt.py debian:trixie-slim | tee "$GITHUB_STEP_SUMMARY"
 
       - name: Disk and memory
         if: always()
