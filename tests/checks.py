@@ -1,4 +1,6 @@
 """Check the scripts which decide whether the tests passed."""
+from contextlib import redirect_stdout
+import io
 import os
 from pathlib import Path
 import re
@@ -9,7 +11,7 @@ import textwrap
 import unittest
 from unittest.mock import patch
 
-from apt import refuses
+from apt import compare, refuses
 from tools import FAULTS, outcome
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +26,14 @@ class Checks(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(RuntimeError, f"exited {code}"):
                         refuses("aptlint", "index")
+
+    def test_apt_comparison(self):
+        for title, result in [("empty Depends", "0 0 0 100"), ("empty Depends", "100 0 0 0"),
+                              ("empty Depends", "0 139 0 0"), ("untouched", "0 139 1 0")]:
+            row = title + "\t" + result.replace(" ", "\t") + "\t\n"
+            with self.subTest(title=title, result=result), redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(SystemExit, title):
+                    compare({title: False}, row)
 
     def test_script_directories(self):
         with tempfile.TemporaryDirectory() as folder:

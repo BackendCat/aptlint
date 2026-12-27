@@ -93,16 +93,21 @@ def main():
         Path(folder).chmod(0o755)
         run = subprocess.run(["docker", "run", "--rm", "--network=none", "--volume", f"{folder}:/repo:ro", image, "bash", "-c", RUN],
                              stdout=subprocess.PIPE, text=True, errors="replace", timeout=600, check=True)
+    compare(verdicts, run.stdout)
+
+
+def compare(verdicts, results):
     print("| Change | aptlint | apt-get update | install | download | What APT says |\n|---|---|---|---|---|---|")
     wrong = []
-    for line in run.stdout.splitlines():
+    for line in results.splitlines():
         title, update, install, needed, download, words = line.split("\t")
         refused = verdicts.pop(title)
-        asks = install != "0" and needed != "0"
+        asks = install == "100" and int(needed) > 0
         installs = "asks for `needed`" if asks else "fails" if install != "0" else "**goes on without `needed`**"
         print(f"| {title} | {'refuses' if refused else 'takes'} | {'ok' if update == '0' else 'fails'} | {installs} "
               f"| {'ok' if download == '0' else 'fails'} | {words} |")
-        if not refused and title != "empty Depends" and not (asks and update == download == "0"):
+        expected = install == "0" if title == "empty Depends" else asks
+        if not refused and not (expected and update == download == "0"):
             wrong.append(title)
     if verdicts:
         sys.exit(f"missing APT results for {list(verdicts)}")
