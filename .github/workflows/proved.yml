@@ -96,7 +96,7 @@ jobs:
           sudo apt-get update && sudo apt-get install --yes apt-utils
           python -B tests/checks.py
           python -B tests/program.py
-          python -B tests/readme.py
+          python -B tests/readme.py bazel-bin/examples/depends/depends
           python -B tests/model.py bazel-bin/tests/reader/reader
 
       - name: APT of Debian stable goes wrong where docs/faults.md says so

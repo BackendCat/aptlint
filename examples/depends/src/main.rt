@@ -12,22 +12,28 @@ fn needs(index: &[u8]) -> Result<Vec<(String, String)>, String> {
         Err(refusal) => return Err(format!("line {} is broken", aptlint::line(index, refusal.at))),
     };
     let mut found = Vec::new();
-    let mut package = String::new();
     let mut at = 0;
     while at < index.len() {
-        let Some(field) = aptlint::field(&roles[at..]) else {
-            // An empty line, and behind it the next package.
-            at += 1;
-            continue;
-        };
-        let name = &index[at..at + field.name];
-        let value = index[at + field.name + 1..at + field.whole].trim_ascii();
-        if name.eq_ignore_ascii_case(b"Package") {
-            package = String::from_utf8_lossy(value).to_string();
-        } else if name.eq_ignore_ascii_case(b"Depends") {
-            found.push((package.clone(), String::from_utf8_lossy(value).to_string()));
+        let start = at;
+        let mut package = String::new();
+        let mut depends = None;
+        while let Some(field) = aptlint::field(&roles[at..]) {
+            let name = &index[at..at + field.name];
+            let value = index[at + field.name + 1..at + field.whole].trim_ascii();
+            if name.eq_ignore_ascii_case(b"Package") {
+                package = String::from_utf8_lossy(value).to_string();
+            } else if name.eq_ignore_ascii_case(b"Depends") {
+                depends = Some(String::from_utf8_lossy(value).to_string());
+            }
+            at += field.whole;
         }
-        at += field.whole;
+        if let Some(value) = depends {
+            if package.is_empty() {
+                return Err(format!("line {} has Depends but no Package", aptlint::line(index, start)));
+            }
+            found.push((package, value));
+        }
+        if at < index.len() { at += 1; }
     }
     Ok(found)
 }

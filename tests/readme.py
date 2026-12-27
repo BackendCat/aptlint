@@ -24,7 +24,19 @@ def block(readme, name):
     return re.search(rf"<!-- {name} -->\n```\w+\n(.*?)```\n", readme, re.DOTALL)[1]
 
 
+def check_depends(program):
+    for data, expected in [
+        (b"Package: aa\nDepends: dd\n\n\nDepends: cc\nPackage: bb", b"aa needs dd\nbb needs cc\n"),
+        (b"Package: aa\n\nDepends: cc\n", b"line 3 has Depends but no Package\n"),
+    ]:
+        run = subprocess.run([program], input=data, capture_output=True, timeout=10, check=True)
+        if run.stdout != expected:
+            sys.exit(f"unexpected dependencies: {run.stdout!r}")
+
+
 def main():
+    if len(sys.argv) > 1:
+        check_depends(sys.argv[1])
     readme = (ROOT / "README.md").read_text()
     for name, first, last, shown in re.findall(r"<!-- example: (\S+) (\d+)-(\d+) -->\n```\w*\n(.*?)```\n",
                                                (ROOT / "docs/library.md").read_text(), re.DOTALL):

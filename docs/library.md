@@ -5,9 +5,9 @@ In a checked `.rt` function, slicing directly needs a bounds proof. The [mirror 
 `read` takes an index as bytes. It gives one number for each byte, its role, or says where the file is broken. `field` finds the
 fields by role. See [the grammar](../specs/grammar.md).
 
-[examples/depends](../examples/depends/src/main.rt) prints records with `Depends`. Put `Package` first:
+[examples/depends](../examples/depends/src/main.rt) prints each package with its `Depends` in either field order.
 
-<!-- example: examples/depends/src/main.rt 8-33 -->
+<!-- example: examples/depends/src/main.rt 8-39 -->
 ```rust
 /// Each package with its `Depends`, in the order of the index.
 fn needs(index: &[u8]) -> Result<Vec<(String, String)>, String> {
@@ -16,22 +16,28 @@ fn needs(index: &[u8]) -> Result<Vec<(String, String)>, String> {
         Err(refusal) => return Err(format!("line {} is broken", aptlint::line(index, refusal.at))),
     };
     let mut found = Vec::new();
-    let mut package = String::new();
     let mut at = 0;
     while at < index.len() {
-        let Some(field) = aptlint::field(&roles[at..]) else {
-            // An empty line, and behind it the next package.
-            at += 1;
-            continue;
-        };
-        let name = &index[at..at + field.name];
-        let value = index[at + field.name + 1..at + field.whole].trim_ascii();
-        if name.eq_ignore_ascii_case(b"Package") {
-            package = String::from_utf8_lossy(value).to_string();
-        } else if name.eq_ignore_ascii_case(b"Depends") {
-            found.push((package.clone(), String::from_utf8_lossy(value).to_string()));
+        let start = at;
+        let mut package = String::new();
+        let mut depends = None;
+        while let Some(field) = aptlint::field(&roles[at..]) {
+            let name = &index[at..at + field.name];
+            let value = index[at + field.name + 1..at + field.whole].trim_ascii();
+            if name.eq_ignore_ascii_case(b"Package") {
+                package = String::from_utf8_lossy(value).to_string();
+            } else if name.eq_ignore_ascii_case(b"Depends") {
+                depends = Some(String::from_utf8_lossy(value).to_string());
+            }
+            at += field.whole;
         }
-        at += field.whole;
+        if let Some(value) = depends {
+            if package.is_empty() {
+                return Err(format!("line {} has Depends but no Package", aptlint::line(index, start)));
+            }
+            found.push((package, value));
+        }
+        if at < index.len() { at += 1; }
     }
     Ok(found)
 }
