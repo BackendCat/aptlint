@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from apt import deb
+from apt import deb, refuses
 
 HEAD = (b"Package: example\nVersion: 1.0\nArchitecture: amd64\nMaintainer: Example <example@example.org>\n"
         b"Section: misc\nPriority: optional\n")
@@ -44,13 +44,19 @@ def outcome(control, call):
         (work / "pool").mkdir()
         (work / "pool/bad.deb").write_bytes(deb(control))
         run = subprocess.run(["bash", "-c", call], cwd=work, env=os.environ | {"HOME": folder}, capture_output=True, timeout=30)
+        if run.returncode < 0 or run.returncode >= 126:
+            raise RuntimeError(f"{call} exited {run.returncode}: {run.stderr!r}")
         if run.returncode:
             return "stops"
-        found = subprocess.run(["aptlint", "index"], cwd=work, capture_output=True, timeout=30)
-        return "fine" if found.returncode == 0 else "**lets it through**, aptlint refuses"
+        if not (work / "index").read_bytes().strip():
+            return "no packages"
+        return "**lets it through**, aptlint refuses" if refuses("aptlint", "index", work) else "fine"
 
 
 if __name__ == "__main__":
     print("| Fault in the .deb |", " | ".join(CALLS), "|\n|---|" + "---|" * len(CALLS))
     for title, control in FAULTS:
-        print(f"| {title} |", " | ".join(outcome(control, call) for call in CALLS.values()), "|")
+        row = [outcome(control, call) for call in CALLS.values()]
+        if title == "none" and any(result != "fine" for result in row):
+            raise RuntimeError(f"the unchanged package failed: {dict(zip(CALLS, row))}")
+        print(f"| {title} |", " | ".join(row), "|")

@@ -58,6 +58,14 @@ def deb(control):
     return out
 
 
+def refuses(program, index, cwd=None):
+    """Only status 1 is evidence that aptlint found a fault."""
+    run = subprocess.run([program, index], cwd=cwd, capture_output=True, timeout=30)
+    if run.returncode not in (0, 1):
+        raise RuntimeError(f"{program} {index} exited {run.returncode}: {run.stderr!r}")
+    return run.returncode == 1
+
+
 def main():
     image = sys.argv[1] if len(sys.argv) > 1 else "debian:trixie-slim"
     package = deb(CONTROL)
@@ -77,7 +85,9 @@ def main():
             (case / "title").write_text(title)
             (case / "Packages").write_bytes(real(index))
             program = os.environ.get("APTLINT", "bazel-bin/cli/cli")
-            verdicts[title] = subprocess.run([program, case / "Packages"], capture_output=True).returncode
+            verdicts[title] = refuses(program, case / "Packages")
+            if title == "untouched" and verdicts[title]:
+                sys.exit("aptlint refused the unchanged package")
             (case / "example.deb").write_bytes(package)
             (case / "example 1.deb").write_bytes(package)
         Path(folder).chmod(0o755)
@@ -87,13 +97,16 @@ def main():
     wrong = []
     for line in run.stdout.splitlines():
         title, update, install, needed, download, words = line.split("\t")
+        refused = verdicts.pop(title)
         asks = install != "0" and needed != "0"
         installs = "asks for `needed`" if asks else "fails" if install != "0" else "**goes on without `needed`**"
-        print(f"| {title} | {'refuses' if verdicts[title] else 'takes'} | {'ok' if update == '0' else 'fails'} | {installs} "
+        print(f"| {title} | {'refuses' if refused else 'takes'} | {'ok' if update == '0' else 'fails'} | {installs} "
               f"| {'ok' if download == '0' else 'fails'} | {words} |")
-        if not verdicts[title] and title != "empty Depends" and not (asks and update == download == "0"):
+        if not refused and title != "empty Depends" and not (asks and update == download == "0"):
             wrong.append(title)
-    if wrong or len(verdicts) != len(run.stdout.splitlines()):
+    if verdicts:
+        sys.exit(f"missing APT results for {list(verdicts)}")
+    if wrong:
         sys.exit(f"aptlint takes what APT can't read: {wrong}")
 
 
