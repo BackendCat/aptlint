@@ -214,7 +214,7 @@ fn check(index: &Index, totals: &mut Totals, root: Option<&PathBuf>, contents: b
             }
         }
     }
-    if totals.problems > before || totals.unread > unread { return; }
+    if index.incomplete || totals.problems > before || totals.unread > unread { return; }
     if let Some((name, _)) = &first {
         say(&format!("{}: {}{}\n", name, counted(packages, "package"), others));
     }

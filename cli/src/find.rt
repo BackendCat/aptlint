@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 /// One index in the forms it is there in, such as `Packages` and `Packages.gz`.
 pub struct Index {
     pub files: Vec<PathBuf>,
+    pub incomplete: bool,
 }
 
 /// The kinds of compression that APT knows and this program can't read.
@@ -29,13 +30,13 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, positions: &mut HashMap<
            root: Option<&PathBuf>, contents: bool) -> Result<(), String> {
     let path = PathBuf::from(argument.clone());
     let failed = |error: std::io::Error| format!("{}: {}", shown(argument.as_os_str().as_bytes()), error);
-    let status = fs::metadata(&path).map_err(failed)?;
-    if !status.is_dir() {
+    let status = fs::metadata(&path);
+    if !matches!(&status, Ok(info) if info.is_dir()) {
         let parent = path.as_path().parent().unwrap_or(Path::new("."));
         let folder = if parent.as_os_str().as_bytes().is_empty() { Path::new(".") } else { parent };
         let real = fs::canonicalize(folder).map_err(failed)?;
-        put(path, &real, found, positions);
-        return Ok(());
+        put(path, &real, found, positions, status.is_ok());
+        return status.map(|_| ()).map_err(failed);
     }
 
     let mut any_index = false;
@@ -82,12 +83,16 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, positions: &mut HashMap<
                 Ok(status) => status,
                 Err(error) if !required && !is_index && !unsupported && name != b"dists"
                     && error.kind() == std::io::ErrorKind::NotFound => continue,
-                Err(error) => return Err(format!("{}: {}", shown(path.as_os_str().as_bytes()), error)),
+                Err(error) => {
+                    if is_index { put(path.clone(), &real, found, positions, false); }
+                    return Err(format!("{}: {}", shown(path.as_os_str().as_bytes()), error));
+                }
             };
             if status.is_dir() && !is_index {
                 below.push(path);
             } else if is_index {
                 if !status.is_file() {
+                    put(path.clone(), &real, found, positions, false);
                     return Err(format!("{}: the index must be a regular file", shown(path.as_os_str().as_bytes())));
                 }
                 if let Some(root) = root {
@@ -111,7 +116,7 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, positions: &mut HashMap<
         }
         // A broken sibling must not leave a partial index in the list.
         if !seen {
-            for path in copies { put(path, &real, found, positions); }
+            for path in copies { put(path, &real, found, positions, true); }
         }
         while let Some(path) = below.pop() { waiting.push((path, required)); }
     }
@@ -121,18 +126,22 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, positions: &mut HashMap<
     Ok(())
 }
 
-fn put(path: PathBuf, folder: &PathBuf, found: &mut Vec<Index>, positions: &mut HashMap<Vec<u8>, usize>) {
+fn put(path: PathBuf, folder: &PathBuf, found: &mut Vec<Index>, positions: &mut HashMap<Vec<u8>, usize>, readable: bool) {
     // A link named Packages.gz still belongs with Packages in this folder.
-    let name = path.as_path().file_name().unwrap();
+    let Some(name) = path.as_path().file_name() else { return; };
     let full = folder.join(name);
     let whole = full.as_os_str().as_bytes();
     let stem = whole.strip_suffix(b".gz").or_else(|| whole.strip_suffix(b".xz")).unwrap_or(whole).to_vec();
     // Keep discovery order for the report, even across overlapping arguments.
-    if let Some(&position) = positions.get(&stem) {
-        let index = &mut found[position];
-        if !index.files.iter().any(|file| file.as_path().file_name() == Some(name)) { index.files.push(path); }
-    } else {
-        positions.insert(stem, found.len());
-        found.push(Index { files: vec![path] });
+    let position = positions.entry(stem).or_insert_with(|| {
+        found.push(Index { files: Vec::new(), incomplete: false });
+        found.len() - 1
+    });
+    // Another argument can name a readable copy before or after a failed lookup.
+    let index = &mut found[*position];
+    if !readable {
+        index.incomplete = true;
+    } else if !index.files.iter().any(|file| file.as_path().file_name() == Some(name)) {
+        index.files.push(path);
     }
 }

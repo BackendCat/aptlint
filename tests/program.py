@@ -125,6 +125,21 @@ class Program(Contents, unittest.TestCase):
         run = self.run_on("bad")
         self.assertEqual((run.returncode, run.stdout), (2, b""))
 
+    def test_incomplete_index_across_arguments(self):
+        self.put("good/Packages", BASE)
+        self.put("bad/Packages", BASE)
+        (self.folder / "alias").symlink_to("bad")
+        (self.folder / "bad/Packages.xz").symlink_to("missing")
+        for other in ("bad", "bad/Packages.xz", "bad/Packages.gz"):
+            for pair in [("alias/Packages", other), (other, "alias/Packages")]:
+                with self.subTest(pair=pair):
+                    run = self.run_on(*pair, "good")
+                    self.assertEqual((run.returncode, run.stdout), (2, b"good/Packages: 1 package\n"))
+        (self.folder / "bad/Packages.xz").unlink()
+        (self.folder / "bad/Packages.xz").mkdir()
+        run = self.run_on("alias/Packages", "bad", "good")
+        self.assertEqual((run.returncode, run.stdout), (2, b"good/Packages: 1 package\n"))
+
     def test_no_count_beside_a_problem(self):
         self.put("Packages", BASE)
         for content in [BASE + b"Broken\n", BASE.replace(b"Size: 17", b"Size: x")]:
