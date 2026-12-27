@@ -108,12 +108,15 @@ class Checks(unittest.TestCase):
     def test_producer_names_the_set(self):
         # A retry of a native job may use answers recorded in a previous attempt.
         text = (ROOT / ".github/workflows/unproved.yml").read_text()
-        jobs = dict(re.findall(r"^  ([a-z-]+):\n((?:    .*\n|\n)*)", text, re.M))
+        text = re.sub(r"(^| +)#.*", "", text, flags=re.M)
+        blocks = re.findall(r"^( +)([a-z-]+):\n((?:\1 +.*\n| *\n)+)", text, re.M)
+        jobs = {name: [line.strip() for line in body.splitlines()] for _, name, body in blocks}
         self.assertIn("answers: ${{ steps.record.outputs.answers }}", jobs["answers"])
         self.assertIn("- id: record", jobs["answers"])
-        for job, needs in [("native", "answers"), ("attest-extras", "[answers, native]"),
-                           ("attach-extras", "[answers, attest-extras]")]:
-            self.assertIn("needs: " + needs, jobs[job])
+        for job, needs in [("native", {"answers"}), ("attest-extras", {"answers", "native"}),
+                           ("attach-extras", {"answers", "attest-extras"})]:
+            line, = (line for line in jobs[job] if line.startswith("needs:"))
+            self.assertLessEqual(needs, set(re.findall(r"[\w-]+", line.removeprefix("needs:"))))
             self.assertIn("answers: ${{ needs.answers.outputs.answers }}", jobs[job])
         pins = re.findall(r"uses: BackendCat/rattle-prebuilt/portable[^@\n]*@(\S+)", text)
         self.assertEqual(len(set(pins)), 1)
