@@ -1,6 +1,7 @@
 """Check the scripts which decide whether the tests passed."""
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -93,6 +94,21 @@ class Checks(unittest.TestCase):
                 run = subprocess.run([root / "tests/refused/run.sh", patch_name], cwd=root, capture_output=True,
                                      env=env | {"STATUS": str(status), "REPORT": output}, timeout=15)
                 self.assertEqual(run.returncode, expected, run)
+
+    def test_producer_names_the_set(self):
+        # A retry of a native job may use answers recorded in a previous attempt.
+        text = (ROOT / ".github/workflows/unproved.yml").read_text()
+        jobs = dict(re.findall(r"^  ([a-z-]+):\n((?:    .*\n|\n)*)", text, re.M))
+        self.assertIn("answers: ${{ steps.record.outputs.answers }}", jobs["answers"])
+        self.assertIn("- id: record", jobs["answers"])
+        for job, needs in [("native", "answers"), ("attest-extras", "[answers, native]"),
+                           ("attach-extras", "[answers, attest-extras]")]:
+            self.assertIn("needs: " + needs, jobs[job])
+            self.assertIn("answers: ${{ needs.answers.outputs.answers }}", jobs[job])
+        pins = re.findall(r"uses: BackendCat/rattle-prebuilt/portable[^@\n]*@(\S+)", text)
+        self.assertEqual(len(set(pins)), 1)
+        self.assertRegex(pins[0], r"^[0-9a-f]{40}$")
+        self.assertNotIn("run_attempt", text)
 
     def test_apt_failure_reaches_workflow(self):
         workflow = (ROOT / ".github/workflows/proved.yml").read_text()
