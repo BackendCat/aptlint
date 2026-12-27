@@ -45,7 +45,6 @@ Do not publish after 1 or 2, or if the program ends in any other way.
 const MOST_SHOWN: usize = 20;
 
 struct Totals {
-    indexes: usize,
     packages: usize,
     problems: usize,
     unread: usize,
@@ -108,7 +107,7 @@ fn main() {
         }
     } else { None };
 
-    let mut totals = Totals { indexes: 0, packages: 0, problems: 0, unread: 0 };
+    let mut totals = Totals { packages: 0, problems: 0, unread: 0 };
     let mut found = Vec::new();
     let mut positions = std::collections::HashMap::new();
     for argument in paths {
@@ -221,7 +220,6 @@ fn check(index: &Index, totals: &mut Totals, root: Option<&PathBuf>, contents: b
 }
 
 fn examine(name: &str, bytes: &[u8], totals: &mut Totals, root: Option<&PathBuf>, contents: bool) -> usize {
-    totals.indexes += 1;
     let (packages, problems) = packages::check(bytes, root, contents);
     for problem in &problems.shown {
         let line = aptlint::line(bytes, problem.at);

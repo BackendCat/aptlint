@@ -1,9 +1,9 @@
 --- a/src/main.rt
 +++ b/src/main.rt
-@@ -99,5 +99,5 @@
-     for index in &found { check(index, &mut totals, root.as_ref(), contents); }
-
--    let (status, last) = aptlint::conclusion(totals.packages, totals.problems, totals.unread, staged);
-+    let (status, last) = aptlint::conclusion(totals.indexes, totals.problems, totals.unread, staged);
-     if status == 2 {
-         tell(&format!("aptlint: {}{}", counted(totals.unread, "path"), last));
+@@ -230,5 +230,5 @@
+         tell(&format!("{}: and {} more\n", name, problems.count - MOST_SHOWN));
+     }
+-    totals.packages += packages;
++    totals.packages += 1;
+     totals.problems += problems.count;
+     packages
