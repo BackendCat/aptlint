@@ -7,5 +7,5 @@
 -            let status = match fs::metadata(&path) {
 +            let status = match fs::symlink_metadata(&path) {
                  Ok(status) => status,
-                 Err(error) if !required && !is_index && name != b"dists"
+                 Err(error) if !required && !is_index && !unsupported && name != b"dists"
                      && error.kind() == std::io::ErrorKind::NotFound => continue,

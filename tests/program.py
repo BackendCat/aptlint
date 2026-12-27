@@ -415,6 +415,18 @@ An index is copied from the control files in the .deb files. Repair or remove th
         (self.folder / "repo/archive/stable").symlink_to("gone")
         self.assertIn("dists/stable", self.expect(2, "repo"))
 
+    def test_broken_compressed_index_outside_dists(self):
+        self.put("repo/current/Packages", BASE)
+        other = self.folder / "repo/old"
+        other.mkdir()
+        for suffix in ("bz2", "lzma", "lz4", "zst"):
+            with self.subTest(suffix=suffix):
+                broken = other / ("Packages." + suffix)
+                broken.symlink_to("gone")
+                self.assertIn("old/" + broken.name, self.expect(2, "repo"))
+                broken.unlink()
+        self.expect(0, "repo")
+
     def test_missing_link_outside_dists(self):
         self.put("repo/Packages", BASE)
         self.put("repo/pool/example.deb", b"x" * 17)

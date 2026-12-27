@@ -80,7 +80,7 @@ pub fn add(argument: &OsString, found: &mut Vec<Index>, root: Option<&PathBuf>, 
             let is_index = name == b"Packages" || name == b"Packages.gz" || name == b"Packages.xz";
             let status = match fs::metadata(&path) {
                 Ok(status) => status,
-                Err(error) if !required && !is_index && name != b"dists"
+                Err(error) if !required && !is_index && !unsupported && name != b"dists"
                     && error.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(format!("{}: {}", shown(path.as_os_str().as_bytes()), error)),
             };
