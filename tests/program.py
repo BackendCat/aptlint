@@ -533,6 +533,20 @@ An index is copied from the control files in the .deb files. Repair or remove th
         self.check(pieces + tail)
         self.check(pieces + tail[:-1], 2)
 
+    def test_xz_dictionary(self):
+        # Copy from 6001 bytes back. Advertise only 4096 bytes of history.
+        word = random.Random(4).randbytes(3000).hex().encode()
+        text = BASE.replace(b"sample", word + b" " + word)
+        packed = bytearray(lzma.compress(text))
+        self.assertEqual(packed[12:16], bytes([2, 0, 0x21, 1]))
+        self.check(packed)
+        packed[16] = 0
+        packed[20:24] = zlib.crc32(packed[12:20]).to_bytes(4, "little")
+        with self.assertRaises(lzma.LZMAError):
+            lzma.decompress(packed)
+        self.assertIn("damaged", self.check(packed, 2))
+        self.check(lzma.compress(text, filters=[{"id": lzma.FILTER_LZMA2, "dict_size": 4096}]))
+
     def test_xz_as_others_write_it(self):
         chance = random.Random(SEED)
         for content in self.contents():

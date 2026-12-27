@@ -50,11 +50,11 @@ fn stream<'a>(packed: &'a [u8], sums: &Sums, content: &mut Vec<u8>) -> Result<&'
         let size = (packed[at] as usize + 1) * 4;
         let header = packed.get(at..at + size).ok_or(DAMAGED)?;
         if little(&header[size - 4..]) != sums.crc32.sum(&header[..size - 4]) { return Err(DAMAGED); }
-        let (packed_size, unpacked_size) = block_header(&header[..size - 4])?;
+        let (packed_size, unpacked_size, dictionary) = block_header(&header[..size - 4])?;
         at += size;
 
         let before = content.len();
-        let used = lzma2(packed.get(at..).ok_or(DAMAGED)?, content)
+        let used = lzma2(packed.get(at..).ok_or(DAMAGED)?, dictionary, content)
             .ok_or(if content.len() > MOST_CONTENT { TOO_LARGE } else { DAMAGED })?;
         let unpacked = &content[before..];
         if packed_size.is_some_and(|n| n != used as u64) || unpacked_size.is_some_and(|n| n != unpacked.len() as u64) {
@@ -103,7 +103,7 @@ fn stream<'a>(packed: &'a [u8], sums: &Sums, content: &mut Vec<u8>) -> Result<&'
 }
 
 /// The packed and the unpacked size, if the header names them.
-fn block_header(header: &[u8]) -> Result<(Option<u64>, Option<u64>), &'static str> {
+fn block_header(header: &[u8]) -> Result<(Option<u64>, Option<u64>, usize), &'static str> {
     let flags = header[1];
     let mut at = 2;
     let packed = if flags & 0x40 != 0 { Some(number(header, &mut at)?) } else { None };
@@ -116,7 +116,10 @@ fn block_header(header: &[u8]) -> Result<(Option<u64>, Option<u64>), &'static st
     for &b in &header[at + 3..] {
         if b != 0 { return Err(DAMAGED); }
     }
-    Ok((packed, unpacked))
+    // XZ section 5.3.1. Only the most recent dictionary of bytes is available.
+    let bits = filter[2] as usize;
+    let dictionary = if bits == 40 { u32::MAX as usize } else { (2usize | (bits & 1)) << (bits / 2 + 11) };
+    Ok((packed, unpacked, dictionary))
 }
 
 /// Seven bits in each byte, the lowest first.
@@ -138,7 +141,7 @@ fn little(bytes: &[u8]) -> u64 {
 }
 
 /// Adds the content of an LZMA2 stream, and gives how many bytes the stream took.
-fn lzma2(packed: &[u8], out: &mut Vec<u8>) -> Option<usize> {
+fn lzma2(packed: &[u8], dictionary: usize, out: &mut Vec<u8>) -> Option<usize> {
     let mut at = 0;
     let mut window = None;
     let mut decoder: Option<Decoder> = None;
@@ -172,7 +175,7 @@ fn lzma2(packed: &[u8], out: &mut Vec<u8>) -> Option<usize> {
             let properties = decoder.as_ref()?.properties;
             decoder = Some(Decoder::new(properties)?);
         }
-        decoder.as_mut()?.chunk(packed.get(at..at + size)?, window, unpacked, out)?;
+        decoder.as_mut()?.chunk(packed.get(at..at + size)?, window, dictionary, unpacked, out)?;
         at += size;
     }
 }
@@ -303,12 +306,13 @@ impl Decoder {
         })
     }
 
-    fn chunk(&mut self, input: &[u8], window: usize, unpacked: usize, out: &mut Vec<u8>) -> Option<()> {
+    fn chunk(&mut self, input: &[u8], window: usize, dictionary: usize, unpacked: usize, out: &mut Vec<u8>) -> Option<()> {
         let mut range = Range::new(input)?;
         let end = out.len() + unpacked;
         if out.try_reserve(unpacked).is_err() { crate::out_of_memory(); }
         while out.len() < end {
             let place = out.len() - window;
+            let available = place.min(dictionary);
             let position = place & self.position;
             let state = self.state;
             if range.bit(&mut self.chances[IS_MATCH + 16 * state + position]) == 0 {
@@ -319,7 +323,7 @@ impl Decoder {
                 let mut node = 1usize;
                 if state >= 7 {
                     let distance = self.distances[0];
-                    if distance >= place { return None; }
+                    if distance >= available { return None; }
                     let mut other = out[out.len() - 1 - distance] as usize;
                     while node < 256 {
                         other <<= 1;
@@ -357,7 +361,7 @@ impl Decoder {
                 let [d0, d1, d2, d3] = self.distances;
                 if range.bit(&mut self.chances[IS_REP0 + state]) == 0 {
                     if range.bit(&mut self.chances[IS_LONG + 16 * state + position]) == 0 {
-                        if d0 >= place { return None; }
+                        if d0 >= available { return None; }
                         let byte = out[out.len() - 1 - d0];
                         out.push(byte);
                         self.state = if state < 7 { 9 } else { 11 };
@@ -375,7 +379,7 @@ impl Decoder {
             }
 
             let distance = self.distances[0];
-            if distance >= place || length > end - out.len() { return None; }
+            if distance >= available || length > end - out.len() { return None; }
             let from = out.len() - 1 - distance;
             if length <= distance + 1 {
                 out.extend_from_within(from..from + length);

@@ -3,7 +3,7 @@
 @@ -55,7 +55,7 @@
  
          let before = content.len();
-         let used = lzma2(packed.get(at..).ok_or(DAMAGED)?, content)
+         let used = lzma2(packed.get(at..).ok_or(DAMAGED)?, dictionary, content)
 -            .ok_or(if content.len() > MOST_CONTENT { TOO_LARGE } else { DAMAGED })?;
 +            .ok_or(DAMAGED)?;
          let unpacked = &content[before..];
