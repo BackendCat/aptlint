@@ -8,10 +8,18 @@ set -euo pipefail
 unset CDPATH
 cd "$(dirname "$0")/../.."
 
+# Another test may fail for an unrelated reason. Require the one that exercises this change.
+expected() {
+  local name=${1##*/} test
+  test=$(awk -v name="${name%.patch}" '$1 == name {print $2}' tests/refused/expected)
+  [[ $test =~ ^[a-z0-9_]+$ ]] || { echo "Name the test for $1 in tests/refused/expected" >&2; return 1; }
+  echo "^FAIL: test_$test "
+}
+
 if [[ ${1:-} == --check ]]; then
   for patch in tests/refused/{proofs,tests}/*.patch; do
     dir=.
-    if [[ $patch == tests/refused/tests/* ]]; then dir=cli; fi
+    if [[ $patch == tests/refused/tests/* ]]; then dir=cli; expected "$patch" >/dev/null; fi
     patch --dry-run --batch --forward --fuzz=0 --quiet -d "$dir" -p1 < "$patch" || {
       echo "Check the context in $patch" >&2
       exit 1
@@ -58,14 +66,15 @@ for patch in "$@"; do
     else
       status=$?
     fi
-    if [ "$status" != 1 ] || ! grep -q '^FAIL: test_' "$log" || ! grep -q '^FAILED (failures=' "$log" || grep -q '^ERROR: ' "$log"; then
+    why=$(expected "$patch")
+    if [ "$status" != 1 ] || ! grep -q "$why" "$log" || ! grep -q '^FAILED (failures=' "$log" || grep -q '^ERROR: ' "$log"; then
       cat "$log" >&2
-      echo "$patch: the test run did not finish with an assertion failure" >&2
+      echo "$patch: expected an assertion failure matching $why" >&2
       failed=1
       continue
     fi
   fi
-  if [ "$kind" = proofs ]; then why="doesn't prove"; else why="^FAIL: test_"; fi
+  if [ "$kind" = proofs ]; then why="doesn't prove"; fi
   echo "found: $(basename "$patch" .patch): $(grep -m1 -E "$why" "$log" | cut -c1-110)"
 done
 exit $failed
